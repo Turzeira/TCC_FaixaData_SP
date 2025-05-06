@@ -108,13 +108,16 @@ def processar_csv(csv_path, output_geojson_path):
 
     # Gera o GeoDataFrame e salva o GeoJSON
     try:
+        if not geometrias:
+            raise ValueError("Nenhuma geometria válida foi gerada. O GeoDataFrame não será criado.")
+
         df['geometry'] = geometrias
         gdf = gpd.GeoDataFrame(df, geometry='geometry', crs='EPSG:4326')
         gdf.to_file(output_geojson_path, driver='GeoJSON')
         logger.info(f"GeoJSON salvo em: {os.path.normpath(output_geojson_path)}")
     except Exception as e:
-        logger.error(f"Erro ao salvar o GeoJSON '{os.path.normpath(output_geojson_path)}': {e}")
-
+        logger.error(
+            f"Erro ao criar ou salvar o GeoDataFrame para o arquivo '{os.path.normpath(output_geojson_path)}': {e}")
 
 # Processa todos os CSVs
 for file_name in os.listdir(input_dir):
