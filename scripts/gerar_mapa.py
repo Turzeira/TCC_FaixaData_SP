@@ -92,4 +92,4 @@ if not gdf_futuras.empty:
 # Salvar o mapa
 os.makedirs(output_dir, exist_ok=True)
 m.save(output_map_path)
-print(f"✅ Mapa com agregações salvo em: {output_map_path}")
+print(f"Mapa com agregações salvo em: {output_map_path}")
