@@ -3,6 +3,10 @@ import glob
 import geopandas as gpd
 import pandas as pd
 import folium
+from config.logger_config import get_logger
+
+# Configuração do logger
+logger = get_logger(__name__)
 
 # Caminhos
 base_dir = os.path.dirname(os.path.dirname(__file__))
@@ -10,14 +14,54 @@ geodata_dir = os.path.join(base_dir, 'geodata')
 output_dir = os.path.join(base_dir, 'visualizacoes')
 output_map_path = os.path.join(output_dir, 'mapa_faixas_azuis_completo.html')
 
+# Função para validar se os arquivos GeoJSON existem
+def validar_arquivos_geojson(arquivos):
+    if not arquivos:
+        logger.error("Nenhum arquivo GeoJSON encontrado no diretório especificado.")
+        raise FileNotFoundError("Nenhum arquivo GeoJSON foi localizado.")
+    logger.info(f"{len(arquivos)} arquivo(s) GeoJSON encontrado(s).")
+
+# Função para validar colunas obrigatórias em um GeoDataFrame
+def validar_colunas_gdf(gdf, colunas_obrigatorias):
+    for coluna in colunas_obrigatorias:
+        if coluna not in gdf.columns:
+            logger.error(f"Coluna obrigatória '{coluna}' não encontrada no GeoDataFrame.")
+            raise ValueError(f"Coluna obrigatória '{coluna}' não encontrada.")
+    logger.info("Todas as colunas obrigatórias estão presentes no GeoDataFrame.")
+
 # Localizar arquivos dinamicamente
 arquivos_gerais = glob.glob(os.path.join(geodata_dir, '*.geojson'))
 arquivos_futuras = [arquivo for arquivo in arquivos_gerais if 'futuras' in os.path.basename(arquivo).lower()]
 arquivos_existentes = [arquivo for arquivo in arquivos_gerais if arquivo not in arquivos_futuras]
 
+# Validação dos arquivos
+try:
+    validar_arquivos_geojson(arquivos_gerais)
+except FileNotFoundError as e:
+    logger.critical(e)
+    raise
+
 # Carregar bases
-gdfs_existentes = [gpd.read_file(arquivo) for arquivo in arquivos_existentes]
-gdfs_futuras = [gpd.read_file(arquivo) for arquivo in arquivos_futuras]
+gdfs_existentes = []
+gdfs_futuras = []
+
+for arquivo in arquivos_existentes:
+    try:
+        gdf = gpd.read_file(arquivo)
+        validar_colunas_gdf(gdf, ["Principal", "Extensão (KM)", "Data de Implementação", "geometry"])
+        gdfs_existentes.append(gdf)
+        logger.info(f"Arquivo '{os.path.basename(arquivo)}' carregado com sucesso.")
+    except Exception as e:
+        logger.error(f"Erro ao carregar o arquivo '{os.path.basename(arquivo)}': {e}")
+
+for arquivo in arquivos_futuras:
+    try:
+        gdf = gpd.read_file(arquivo)
+        validar_colunas_gdf(gdf, ["Principal", "geometry"])
+        gdfs_futuras.append(gdf)
+        logger.info(f"Arquivo '{os.path.basename(arquivo)}' carregado com sucesso.")
+    except Exception as e:
+        logger.error(f"Erro ao carregar o arquivo '{os.path.basename(arquivo)}': {e}")
 
 # Concatenar bases
 gdf_existentes = pd.concat(gdfs_existentes, ignore_index=True) if gdfs_existentes else gpd.GeoDataFrame()
@@ -90,6 +134,14 @@ if not gdf_futuras.empty:
         ).add_to(m)
 
 # Salvar o mapa
-os.makedirs(output_dir, exist_ok=True)
-m.save(output_map_path)
-print(f"Mapa com agregações salvo em: {output_map_path}")
+try:
+    os.makedirs(output_dir, exist_ok=True)
+    m.save(output_map_path)
+
+    # Obter o caminho relativo do arquivo gerado
+    caminho_relativo = os.path.relpath(output_map_path, start=os.path.dirname(__file__))
+
+    # Log do sucesso com o caminho relativo
+    logger.info(f"Mapa com agregações salvo em: {os.path.normpath(caminho_relativo)}")
+except Exception as e:
+    logger.error(f"Erro ao salvar o mapa: {e}")
