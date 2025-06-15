@@ -32,8 +32,8 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
         if row.geometry and row.geometry.geom_type == 'LineString':
             coords = [[lat, lon] for lon, lat in row.geometry.coords]
 
-            # Removido 'is_highlighted' e 'current_color' etc.
-            # is_highlighted = (...)
+            # Verificar se é uma faixa administrativa
+            is_admin = 'Fonte' in row and row['Fonte'] == 'Admin'
 
             total_extension = aggregated_existing.loc[
                 aggregated_existing["Principal Base"] == row["Principal Base"],
@@ -46,10 +46,14 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
                 f"Extensão total: {total_extension:.2f} km<br>"
                 f"Data de implementação: {row.get('Data de Implementação', 'Desconhecida')}"
             )
+
+            # Escolher a cor baseada na fonte da faixa
+            color = '#4169E1' if is_admin else 'blue'  # Azul royal para faixas administrativas
+
             folium.PolyLine(
                 coords,
-                color='blue', # Cor fixa
-                weight=5,     # Peso fixo
+                color=color,
+                weight=5,
                 opacity=0.8,
                 popup=folium.Popup(popup_text, max_width=300)
             ).add_to(m)
@@ -59,9 +63,6 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
         for _, row in gdf_filtered_future.iterrows():
             if row.geometry and row.geometry.geom_type == 'LineString':
                 coords = [[lat, lon] for lon, lat in row.geometry.coords]
-
-                # Removido 'is_highlighted' e 'current_color' etc.
-                # is_highlighted = (...)
 
                 total_extension = aggregated_future.loc[
                     aggregated_future["Principal Base"] == row["Principal Base"],
@@ -76,8 +77,8 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
                 )
                 folium.PolyLine(
                     coords,
-                    color='green', # Cor fixa
-                    weight=5,      # Peso fixo
+                    color='green',
+                    weight=5,
                     opacity=0.8,
                     popup=folium.Popup(popup_text, max_width=300)
                 ).add_to(m)

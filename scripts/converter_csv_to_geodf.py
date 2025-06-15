@@ -111,6 +111,9 @@ def processar_csv(csv_path, output_geojson_path):
         if not geometrias:
             raise ValueError("Nenhuma geometria válida foi gerada. O GeoDataFrame não será criado.")
 
+        # Renomeia a coluna 'stPrincipal' para 'Principal', se necessário
+        df.rename(columns={'stPrincipal': 'Principal'}, inplace=True)
+
         df['geometry'] = geometrias
         gdf = gpd.GeoDataFrame(df, geometry='geometry', crs='EPSG:4326')
         gdf.to_file(output_geojson_path, driver='GeoJSON')
