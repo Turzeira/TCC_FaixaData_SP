@@ -1,8 +1,13 @@
 import os
+import sys
 import glob
 import geopandas as gpd
 import pandas as pd
 import folium
+
+# Adicionar o diretório pai ao sys.path para permitir imports do módulo config
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from config.logger_config import get_logger
 
 # Configuração do logger

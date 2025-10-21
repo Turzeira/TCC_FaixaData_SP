@@ -1,0 +1,34 @@
+Principal,Origem,Destino,Zona de SP,Extensão (KM),Data de Implementação,Origem Longitude,Origem Latitude,Destino Longitude,Destino Latitude
+Avenida Bandeirantes,Avenida Bandeirantes,Afonso D'Escragnolle Taunay,Zona Sul,,06/10/2022,-46.687387,-23.598606,-46.631279,-23.629487
+Av Sumare,Av Paulo VI,Av Sumare,Zona Oeste,,06/11/2023,-46.681101,-23.555226,-46.675239,-23.532752
+Avenida das Nações Unidas,Avenida das Nações Unidas,Avenida das Nações Unidas,Zona Sul,,20/11/2023,-46.701087,-23.673119,-46.719493,-23.655222
+Miguel Yunes,Miguel Yunes,Miguel Yunes,Zona Sul,,20/11/2023,-46.67775,-23.69507,-46.69198,-23.683759
+Avenida Dumont Villares,Avenida Dumont Villares,Avenida Dumont Villares,Zona Norte,,04/12/2023,-46.616067,-23.501989,-46.606783,-23.48366
+Avenida Zaki Narchi,Avenida Zaki Narchi,Avenida Zaki Narchi,Zona Norte,,04/12/2023,-46.623741,-23.511603,-46.615436,-23.501827
+Avenida Faria Lima,Avenida Faria Lima,Avenida Faria Lima,Zona Sul,,04/12/2023,-46.680865,-23.592029,-46.696172,-23.559786
+Avenida Jacu Pessego,Rua Américo Sugai,Rodovia Ayrton Senna,Zona Leste,,18/12/2023,-46.457167,-23.505312,-46.452891,-23.485027
+Avenida Jacu Pessego,Rua Santo André Avelino,Rua Zituo Karasawa,Zona Leste,,18/12/2023,-46.456253,-23.641273,-46.442104,-23.582075
+Avenida do Estado,Avenida do Estado,Avenida do Estado,Centro,,18/12/2023,-46.599369,-23.581831,-46.607443,-23.568801
+Avenida do Estado,Avenida do Estado,Avenida do Estado,Centro,,18/12/2023,-46.611528,-23.56306,-46.625313,-23.55322
+Corredor Norte-Sul,Praça Campo de Bagatelle,Avenida Braz Leme,Zona Norte,1.25,29/04/2024,-46.629124,-23.51293,-46.627573,-23.504362
+Avenida Gastão Vidigal,Av Dr Gastão Vidigal,Viaduto Miguel Moffarrej,Zona Oeste,,28/05/2024,-46.72913,-23.539586,-46.738418,-23.52943
+Avenida Eliseu de Almeida,Rua Tristão de Campos,Avenida Caxingui,Zona Oeste,,29/05/2024,-46.72747,-23.584271,-46.7119,-23.574888
+Braz Leme,Avenida Braz Leme,Praça Heroi da FAB,Zona Norte,,29/05/2024,-46.653415,-23.513652,-46.628693,-23.504157
+Avenida Tancredo Neves,Viaduto Ministro Aliomar Baleeiro,Rua do Lago,Zona Sul,,01/06/2024,-46.631128,-23.629463,-46.604805,-23.605783
+Av Prof Luiz Ignacio Anhaia Mello,Ruas Ribeirópolis,Isaque Valadão de Freitas,Zona Leste,2.4,01/06/2024,-46.554433,-23.582518,-46.557648,-23.581884
+Avenida Cursino,Avenida Cursino,Avenida Cursino,Zona Sul,,27/06/2024,-46.619211,-23.618668,-46.619366,-23.6256
+Viaduto Pres Joao Goulart (Minhocão),Viaduto Pres Joao Goulart (Minhocão),Viaduto Pres Joao Goulart (Minhocão),Centro,,27/06/2024,-46.647835,-23.545836,-46.662902,-23.53205
+Avenida Salim Farah Maluf,Avenida Salim Farah Maluf,Avenida Salim Farah Maluf,Zona Leste,,01/07/2024,-46.572119,-23.572239,-46.58352,-23.532392
+Avenida Aricanduva,Avenida Aricanduva,Avenida Aricanduva,Zona Leste,,01/07/2024,-46.517545,-23.554451,-46.541701,-23.53998
+Av Gov Carvalho Pinto,Av Calim EID,Av Gov Carvalho Pinto,Zona Leste,,29/07/2024,-46.484734,-23.53682,-46.547578,-23.514219
+Avenida Inajar de Souza,Avenida Inajar de Souza,Avenida Inajar de Souza,Zona Norte,,29/07/2024,-46.688499,-23.504835,-46.674621,-23.481512
+Avenidas Sen. Teotônio Vilela,Paulo Guilguer Reimberg,Avenida Atlântica,Zona Sul,,02/09/2024,-46.717383,-23.76839,-46.698818,-23.717922
+Corredor Norte-Sul,Avenidas Moreira Guimarães,Rubem Berta,Zona Sul,2.1,02/09/2024,-46.65924,-23.614882,-46.651005,-23.600327
+Corredor Norte-Sul,Complexo Viário João Jorge Saad,Rua Joinville,Zona Sul,1.35,02/09/2024,-46.650637,-23.592029,-46.651229,-23.582367
+Corredor Norte-Sul,Viaduto Jaceguai,Passarela dos Piques,Centro,1.07,02/09/2024,-46.637918,-23.557275,-46.638685,-23.549376
+Corredor Norte-Sul,Passarela dos Piques,Praça Campo de Bagatelle,Centro,4.32,02/09/2024,-46.638745,-23.549282,-46.629646,-23.516474
+Avenida Escola Politecnica,Avenida Escola Politecnica,Avenida Escola Politecnica,Zona Oeste,,02/09/2024,-46.769088,-23.579569,-46.732408,-23.551123
+Avenida Doutor Ricardo Jafet,Rua Vigário Albernaz,Rua Engenheiro Guilherme Winter,Zona Sul,,03/10/2024,-46.625772,-23.604363,-46.621779,-23.596238
+Rua Abrão Professor de Moraes,Rua Vigário Albernaz,Viaduto Ministro Aliomar Baleeiro,Zona Sul,,03/10/2024,-46.626183,-23.60451,-46.629895,-23.628583
+Avenida Doutor Ricardo Jafet,Rua Vergueiro,Rua Paulo Bregaro,Zona Sul,,03/10/2024,-46.620487,-23.592445,-46.614204,-23.582041
+Avenida do Estado,Rua David Bigio,Viaduto Governador Roberto Abreu Sodré,Centro,3.8,26/03/2025,-46.636876,-23.521594,-46.625547,-23.553813
