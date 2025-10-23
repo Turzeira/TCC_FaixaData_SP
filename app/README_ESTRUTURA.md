@@ -29,8 +29,6 @@ app/
 │   ├── sinistros_filters.py       # Filtros de sinistros
 │   ├── sinistros_visualizations.py # Visualizações de sinistros
 │   └── sinistros_cache_manager.py  # Cache de sinistros
-├── pages/                   # Páginas da aplicação
-│   └── admin.py            # Página administrativa
 ├── main.py                 # Arquivo principal para execução
 └── cache/                  # Diretório de cache
 ```

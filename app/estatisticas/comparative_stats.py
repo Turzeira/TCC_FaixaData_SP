@@ -77,12 +77,13 @@ def compare_periods_effectiveness(gdf_sinistros: gpd.GeoDataFrame) -> Dict[str, 
     }
 
 
-def compare_faixas_performance(gdf_sinistros: gpd.GeoDataFrame) -> Dict[str, Any]:
+def compare_faixas_performance(gdf_sinistros: gpd.GeoDataFrame, gdf_faixas_existentes: gpd.GeoDataFrame = None) -> Dict[str, Any]:
     """
     Compara o desempenho entre diferentes faixas azuis.
     
     Args:
         gdf_sinistros: GeoDataFrame com dados de sinistros
+        gdf_faixas_existentes: GeoDataFrame com todas as faixas existentes (opcional)
         
     Returns:
         Dict com comparação de desempenho entre faixas
@@ -96,7 +97,7 @@ def compare_faixas_performance(gdf_sinistros: gpd.GeoDataFrame) -> Dict[str, Any
         }
     
     # Calcular estatísticas por faixa
-    faixas_stats = calculate_faixas_comparison_stats(gdf_sinistros)
+    faixas_stats = calculate_faixas_comparison_stats(gdf_sinistros, gdf_faixas_existentes)
     
     # Criar ranking das faixas
     ranking_data = []

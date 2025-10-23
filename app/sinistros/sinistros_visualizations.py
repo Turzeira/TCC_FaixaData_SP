@@ -2,8 +2,14 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
+from plotly.subplots import make_subplots    # Criar gráfico de barras
 import geopandas as gpd
+import folium
+from folium import plugins
+import tempfile
+import os
+import uuid
+import numpy as np
 
 def create_sinistros_timeline_chart(gdf_sinistros):
     """
@@ -91,7 +97,7 @@ def create_sinistros_tipo_vitima_chart(gdf_sinistros):
     
     st.plotly_chart(fig, width='stretch')
 
-def create_sinistros_faixas_comparison_chart(gdf_sinistros):
+def create_sinistros_faixas_comparison_chart(gdf_sinistros, gdf_faixas_existentes=None, raio_selecionado="30m"):
     """
     Cria um gráfico de comparação entre antes e depois por faixa.
     """
@@ -105,6 +111,17 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros):
     # Pivotar para ter antes e depois como colunas
     pivot_data = comparison_data.pivot(index='nome_faixa_azul', columns='periodo_relativo', values='quantidade').fillna(0)
     
+    # Se temos faixas existentes, incluir todas as faixas, mesmo as sem sinistros
+    if gdf_faixas_existentes is not None and not gdf_faixas_existentes.empty:
+        todas_faixas = set(gdf_faixas_existentes['Principal Base'].unique())
+        faixas_com_sinistros = set(pivot_data.index)
+        faixas_sem_sinistros = todas_faixas - faixas_com_sinistros
+        
+        # Adicionar faixas sem sinistros (0 antes, 0 depois)
+        for faixa in faixas_sem_sinistros:
+            pivot_data.loc[faixa, 'ANTES'] = 0
+            pivot_data.loc[faixa, 'DEPOIS'] = 0
+    
     if 'ANTES' not in pivot_data.columns:
         pivot_data['ANTES'] = 0
     if 'DEPOIS' not in pivot_data.columns:
@@ -116,14 +133,13 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros):
         Calcula a variação percentual com tratamento de casos especiais.
         
         Casos especiais:
-        - Se antes = 0 e depois > 0: aumento baseado no valor absoluto
+        - Se antes = 0 e depois > 0: aumento de 100% (apareceu um novo acidente)
         - Se antes > 0 e depois = 0: redução de 100%
         - Se antes = 0 e depois = 0: variação de 0%
         """
         if antes == 0 and depois > 0:
-            # Quando não havia sinistros antes, o aumento é baseado no valor absoluto
-            # Exemplo: antes=0, depois=2 → aumento de 200% (dobrou)
-            return depois * 100.0
+            # Quando não havia sinistros antes e apareceu pelo menos um, é um aumento
+            return 100.0
         elif antes > 0 and depois == 0:
             return -100.0  # Redução de 100% quando não há mais sinistros
         elif antes == 0 and depois == 0:
@@ -169,6 +185,10 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros):
         # Preparar dados para exibição
         reducao_df = pivot_data[['ANTES', 'DEPOIS', 'reducao_percentual']].copy()
         reducao_df['reducao_percentual'] = reducao_df['reducao_percentual'].round(1)
+        
+        # Calcular variação absoluta
+        reducao_df['variacao_absoluta'] = reducao_df['DEPOIS'] - reducao_df['ANTES']
+        
         reducao_df = reducao_df.sort_values('reducao_percentual', ascending=False)
         
         # Adicionar coluna de status da variação
@@ -186,11 +206,12 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros):
         reducao_df_display = reducao_df.rename(columns={
             'ANTES': 'Antes da Implementação',
             'DEPOIS': 'Depois da Implementação',
-            'reducao_percentual': 'Variação (%)'
+            'reducao_percentual': 'Variação (%)',
+            'variacao_absoluta': 'Variação Absoluta'
         })
         
-        # Reordenar colunas - removendo a coluna duplicada de variação
-        reducao_df_display = reducao_df_display[['Antes da Implementação', 'Depois da Implementação', 'Variação']]
+        # Reordenar colunas incluindo a variação absoluta
+        reducao_df_display = reducao_df_display[['Antes da Implementação', 'Depois da Implementação', 'Variação Absoluta', 'Variação']]
         
         st.dataframe(reducao_df_display, width='stretch')
         
@@ -198,8 +219,9 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros):
         st.subheader("📊 Resumo das Variações")
         
         # Calcular estatísticas por categoria
-        faixas_com_reducao = len(reducao_df[reducao_df['reducao_percentual'] > 0])
-        faixas_com_aumento = len(reducao_df[reducao_df['reducao_percentual'] < 0])
+        # Valores negativos indicam redução, valores positivos indicam aumento
+        faixas_com_reducao = len(reducao_df[reducao_df['reducao_percentual'] < 0])
+        faixas_com_aumento = len(reducao_df[reducao_df['reducao_percentual'] > 0])
         faixas_neutras = len(reducao_df[reducao_df['reducao_percentual'] == 0])
         total_faixas = len(reducao_df)
         
@@ -219,42 +241,228 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros):
         with col3:
             st.metric("Faixas Neutras", f"{faixas_neutras} ({perc_neutras:.0f}%)")
         
-        # Métricas adicionais
-        col4, col5 = st.columns(2)
+        # Mapa comparativo
+        st.markdown("---")
+        st.subheader("🗺️ Mapa Comparativo de Faixas")
+        st.markdown("Visualize a distribuição espacial dos sinistros antes e depois da implementação das faixas azuis.")
         
-        with col4:
-            reducao_media = reducao_df['reducao_percentual'].mean()
-            st.metric("Variação Média", f"{reducao_media:.1f}%")
-        
-        with col5:
-            maior_reducao = reducao_df['reducao_percentual'].max()
-            st.metric("Maior Redução", f"{maior_reducao:.1f}%")
-        
-        # Top 5 com maior redução
-        st.subheader("🏆 Top 5 - Maior Redução")
-        top_reducao = reducao_df.nlargest(5, 'reducao_percentual')[['ANTES', 'DEPOIS', 'Variação']]
-        if not top_reducao.empty:
-            # Renomear colunas para exibição
-            top_reducao_display = top_reducao.rename(columns={
-                'ANTES': 'Antes da Implementação',
-                'DEPOIS': 'Depois da Implementação'
-            })
-            st.dataframe(top_reducao_display, width='stretch')
+        # Verificar se temos dados suficientes para o mapa
+        if not gdf_sinistros.empty:
+            create_comparative_map(gdf_sinistros, gdf_faixas_existentes, raio_selecionado)
         else:
-            st.info("Não há dados suficientes para exibir o ranking.")
+            st.info("Não há dados suficientes para exibir o mapa de comparação.")
         
-        # Top 5 com menor redução (maior aumento)
-        st.subheader("📈 Top 5 - Maior Aumento")
-        top_aumento = reducao_df.nsmallest(5, 'reducao_percentual')[['ANTES', 'DEPOIS', 'Variação']]
-        if not top_aumento.empty:
-            # Renomear colunas para exibição
-            top_aumento_display = top_aumento.rename(columns={
-                'ANTES': 'Antes da Implementação',
-                'DEPOIS': 'Depois da Implementação'
-            })
-            st.dataframe(top_aumento_display, width='stretch')
-        else:
-            st.info("Não há dados suficientes para exibir o ranking.")
+        # Botões para controlar análises rigorosas
+        st.markdown("---")
+        
+        # Inicializar estado se não existir
+        if 'show_detailed_analysis' not in st.session_state:
+            st.session_state.show_detailed_analysis = False
+        
+        # Botões em colunas
+        col1, col2 = st.columns([1, 1])
+        
+        with col1:
+            if not st.session_state.show_detailed_analysis:
+                if st.button("🔍 Exibir + Análises dessa Seção", type="secondary"):
+                    st.session_state.show_detailed_analysis = True
+                    st.rerun()
+        
+        with col2:
+            if st.session_state.show_detailed_analysis:
+                if st.button("❌ Fechar Análises Detalhadas", type="secondary"):
+                    st.session_state.show_detailed_analysis = False
+                    st.rerun()
+        
+        # Exibir análises se ativadas
+        if st.session_state.show_detailed_analysis:
+            st.markdown("### 📊 Análises Detalhadas com Critérios Rigorosos")
+            st.markdown("""
+            <div style="background-color: #f0f2f6; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+                <p style="margin: 0; color: #333; font-size: 14px;">
+                    <strong>Análises com critérios mais rigorosos:</strong><br>
+                    • <strong>Top 5 Redução:</strong> Apenas faixas com mínimo de 3 acidentes antes<br>
+                    • <strong>Top 5 Aumento:</strong> Apenas faixas com mínimo de 2 acidentes antes<br>
+                    • <strong>Objetivo:</strong> Garantir comparações mais justas e significativas
+                </p>
+            </div>
+            """, unsafe_allow_html=True)
+            
+            # Análises rigorosas
+            create_top5_reduction_rigorous(pivot_data)
+            st.markdown("---")
+            create_top5_increase_rigorous(pivot_data)
+
+def create_top5_reduction_rigorous(pivot_data):
+    """
+    Cria gráfico das Top 5 faixas com maior redução (mín. 3 acidentes antes).
+    """
+    # Filtrar faixas com redução e critérios rigorosos
+    faixas_reducao = pivot_data[
+        (pivot_data['reducao_percentual'] < 0) & 
+        (pivot_data['ANTES'] >= 3)  # Mínimo 3 acidentes antes
+    ].copy()
+    
+    if len(faixas_reducao) == 0:
+        st.info("⚠️ Nenhuma faixa com redução significativa encontrada (mín. 3 acidentes antes)")
+        return
+    
+    # Calcular redução absoluta
+    faixas_reducao['reducao_absoluta'] = faixas_reducao['ANTES'] - faixas_reducao['DEPOIS']
+    
+    # Ordenar por redução absoluta (mais robusto que percentual)
+    top5_reducao = faixas_reducao.nlargest(5, 'reducao_absoluta')
+    
+    st.subheader("🏆 Top 5 - Maior Redução (Critérios Rigorosos)")
+    st.markdown("*Faixas com mínimo de 3 acidentes antes da implementação*")
+    
+    # Preparar dados para o gráfico
+    faixas_nomes = []
+    for idx, faixa in top5_reducao.iterrows():
+        nome = idx
+        if len(nome) > 30:
+            nome = nome[:27] + "..."
+        faixas_nomes.append(nome)
+    
+    # Criar gráfico de barras agrupadas
+    fig = go.Figure()
+    
+    # Barras "Antes"
+    fig.add_trace(go.Bar(
+        name='Antes da Implementação',
+        x=faixas_nomes,
+        y=top5_reducao['ANTES'],
+        marker_color='#3498DB',
+        text=top5_reducao['ANTES'].astype(int),
+        textposition='auto',
+    ))
+    
+    # Barras "Depois"
+    fig.add_trace(go.Bar(
+        name='Depois da Implementação',
+        x=faixas_nomes,
+        y=top5_reducao['DEPOIS'],
+        marker_color='#2ECC71',
+        text=top5_reducao['DEPOIS'].astype(int),
+        textposition='auto',
+    ))
+    
+    # Adicionar anotações com métricas
+    for i, (idx, faixa) in enumerate(top5_reducao.iterrows()):
+        reducao_abs = int(faixa['reducao_absoluta'])
+        reducao_perc = round(faixa['reducao_percentual'], 1)
+        max_val = max(faixa['ANTES'], faixa['DEPOIS'])
+        
+        fig.add_annotation(
+            x=i,
+            y=max_val + 0.5,
+            text=f"-{reducao_abs} acidentes<br>({reducao_perc}%)",
+            showarrow=False,
+            font=dict(size=11, color='#2C3E50', family='Arial Black'),
+            bgcolor='rgba(255,255,255,0.95)',
+            bordercolor='#2ECC71',
+            borderwidth=2
+        )
+    
+    # Configurar layout
+    fig.update_layout(
+        title='Top 5 Faixas com Maior Redução de Acidentes',
+        xaxis_title='Faixas Azuis',
+        yaxis_title='Número de Acidentes',
+        barmode='group',
+        height=500,
+        showlegend=True,
+        xaxis=dict(tickangle=-45)
+    )
+    
+    st.plotly_chart(fig, width='stretch')
+
+def create_top5_increase_rigorous(pivot_data):
+    """
+    Cria gráfico das Top 5 faixas com maior aumento (mín. 2 acidentes antes).
+    """
+    # Filtrar faixas com aumento e critérios rigorosos
+    faixas_aumento = pivot_data[
+        (pivot_data['reducao_percentual'] > 0) & 
+        (pivot_data['ANTES'] >= 2)  # Mínimo 2 acidentes antes
+    ].copy()
+    
+    if len(faixas_aumento) == 0:
+        st.info("⚠️ Nenhuma faixa com aumento significativo encontrada (mín. 2 acidentes antes)")
+        return
+    
+    # Calcular aumento absoluto
+    faixas_aumento['aumento_absoluto'] = faixas_aumento['DEPOIS'] - faixas_aumento['ANTES']
+    
+    # Ordenar por aumento absoluto (mais robusto que percentual)
+    top5_aumento = faixas_aumento.nlargest(5, 'aumento_absoluto')
+    
+    st.subheader("📈 Top 5 - Maior Aumento (Critérios Rigorosos)")
+    st.markdown("*Faixas com mínimo de 2 acidentes antes da implementação*")
+    
+    # Criar gráfico de barras
+    import plotly.graph_objects as go
+    
+    # Preparar dados para o gráfico
+    faixas_nomes = []
+    for idx, faixa in top5_aumento.iterrows():
+        nome = idx
+        if len(nome) > 30:
+            nome = nome[:27] + "..."
+        faixas_nomes.append(nome)
+    
+    # Criar gráfico de barras agrupadas
+    fig = go.Figure()
+    
+    # Barras "Antes"
+    fig.add_trace(go.Bar(
+        name='Antes da Implementação',
+        x=faixas_nomes,
+        y=top5_aumento['ANTES'],
+        marker_color='#3498DB',
+        text=top5_aumento['ANTES'].astype(int),
+        textposition='auto',
+    ))
+    
+    # Barras "Depois"
+    fig.add_trace(go.Bar(
+        name='Depois da Implementação',
+        x=faixas_nomes,
+        y=top5_aumento['DEPOIS'],
+        marker_color='#E74C3C',
+        text=top5_aumento['DEPOIS'].astype(int),
+        textposition='auto',
+    ))
+    
+    # Adicionar anotações com métricas
+    for i, (idx, faixa) in enumerate(top5_aumento.iterrows()):
+        aumento_abs = int(faixa['aumento_absoluto'])
+        aumento_perc = round(faixa['reducao_percentual'], 1)
+        max_val = max(faixa['ANTES'], faixa['DEPOIS'])
+        
+        fig.add_annotation(
+            x=i,
+            y=max_val + 0.5,
+            text=f"+{aumento_abs} acidentes<br>(+{aumento_perc}%)",
+            showarrow=False,
+            font=dict(size=11, color='#2C3E50', family='Arial Black'),
+            bgcolor='rgba(255,255,255,0.95)',
+            bordercolor='#E74C3C',
+            borderwidth=2
+        )
+    
+    # Configurar layout
+    fig.update_layout(
+        title='Top 5 Faixas com Maior Aumento de Acidentes',
+        xaxis_title='Faixas Azuis',
+        yaxis_title='Número de Acidentes',
+        barmode='group',
+        height=500,
+        showlegend=True,
+        xaxis=dict(tickangle=-45)
+    )
+    
+    st.plotly_chart(fig, width='stretch')
 
 def create_sinistros_heatmap(gdf_sinistros):
     """
@@ -334,7 +542,7 @@ def create_sinistros_geographic_map(gdf_sinistros):
     
     st.plotly_chart(fig, width='stretch')
 
-def display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado):
+def display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado, gdf_faixas_existentes=None):
     """
     Exibe todas as análises e visualizações dos sinistros.
     """
@@ -342,7 +550,7 @@ def display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado):
         st.info("Não há dados de sinistros para análise.")
         return
     
-    st.header(f"📊 Análise de Sinistros - Raio {raio_selecionado}")
+    st.header(f"Análise de Sinistros - Raio {raio_selecionado}")
     
     # Resumo dos sinistros (função do módulo de sinistros)
     from .sinistros_filters import display_sinistros_summary
@@ -378,29 +586,845 @@ def display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado):
         create_sinistros_tipo_vitima_chart(gdf_sinistros_filtrados)
     
     with tab3:
-        create_sinistros_faixas_comparison_chart(gdf_sinistros_filtrados)
+        create_sinistros_faixas_comparison_chart(gdf_sinistros_filtrados, gdf_faixas_existentes, raio_selecionado)
     
     with tab4:
         create_sinistros_geographic_map(gdf_sinistros_filtrados)
     
-    # Estatísticas adicionais
+    # Estatísticas extras com toggle
     st.markdown("---")
-    st.subheader("📋 Estatísticas Detalhadas")
+    st.subheader("📊 Estatísticas Extras")
+    
+    # Inicializar estado se não existir
+    if 'show_extra_stats' not in st.session_state:
+        st.session_state.show_extra_stats = False
+    
+    # Botões para controlar estatísticas extras
+    col1, col2 = st.columns([1, 1])
+    
+    with col1:
+        if not st.session_state.show_extra_stats:
+            if st.button("📊 Exibir", type="secondary"):
+                st.session_state.show_extra_stats = True
+                st.rerun()
+    
+    with col2:
+        if st.session_state.show_extra_stats:
+            if st.button("❌ Fechar", type="secondary"):
+                st.session_state.show_extra_stats = False
+                st.rerun()
+    
+    # Exibir estatísticas extras se ativadas
+    if st.session_state.show_extra_stats:
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            # Distribuição por mês
+            if not gdf_sinistros_filtrados.empty:
+                gdf_sinistros_filtrados['mes'] = gdf_sinistros_filtrados['data_acidente'].dt.month_name()
+                mes_counts = gdf_sinistros_filtrados['mes'].value_counts()
+                st.write("**Distribuição por Mês:**")
+                st.dataframe(mes_counts.reset_index().rename(columns={'mes': 'Mês', 'count': 'Quantidade'}))
+        
+        with col2:
+            # Distribuição por dia da semana
+            if not gdf_sinistros_filtrados.empty:
+                gdf_sinistros_filtrados['dia_semana'] = gdf_sinistros_filtrados['data_acidente'].dt.day_name()
+                dia_counts = gdf_sinistros_filtrados['dia_semana'].value_counts()
+                st.write("**Distribuição por Dia da Semana:**")
+                st.dataframe(dia_counts.reset_index().rename(columns={'dia_semana': 'Dia da Semana', 'count': 'Quantidade'}))
+    
+    # Análise Ampla com toggle
+    st.markdown("---")
+    st.subheader("📈 Análise Ampla")
+    
+    # Inicializar estado se não existir
+    if 'show_analise_ampla' not in st.session_state:
+        st.session_state.show_analise_ampla = False
+    
+    # Botões para controlar análise ampla
+    col1, col2 = st.columns([1, 1])
+    
+    with col1:
+        if not st.session_state.show_analise_ampla:
+            if st.button("📈 Exibir", type="secondary"):
+                st.session_state.show_analise_ampla = True
+                st.rerun()
+    
+    with col2:
+        if st.session_state.show_analise_ampla:
+            if st.button("❌ Fechar", type="secondary"):
+                st.session_state.show_analise_ampla = False
+                st.rerun()
+    
+    # Exibir análise ampla se ativada
+    if st.session_state.show_analise_ampla:
+        # Texto explicativo
+        st.markdown("""
+        <div style="background-color: #f0f2f6; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+            <p style="margin: 0; color: #333; font-size: 14px;">
+                <strong>Informações sobre esta análise:</strong><br>
+                • <strong>Período:</strong> Anos de 2019 a 2025<br>
+                • <strong>Critério:</strong> Todos os sinistros com pelo menos uma motocicleta envolvida<br>
+                • <strong>Observação:</strong> Os anos de 2015 a 2018 foram desconsiderados devido à baixa disponibilidade de dados nesse período<br>
+                • <strong>Análise por Ano:</strong> Análise por ano com filtros e comparações, ano de 2025 não foi incluído nas comparações devido a menor disponibilidade de dados <br>
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+         
+        # Criar gráficos interativos
+        create_analise_ampla_charts()
+
+def create_analise_ampla_charts():
+    """
+    Cria gráficos interativos para análise ampla dos sinistros com filtros de anos e análises de variação.
+    """
+    # Dados hardcoded para análise ampla
+    dados_anos = {
+        'Ano': [2019, 2020, 2021, 2022, 2023, 2024, 2025],
+        'Acidentes': [13055, 11757, 13032, 13643, 14219, 14803, 4795]
+    }
+    
+    df_anos = pd.DataFrame(dados_anos)
+    
+    # Criar tabs para separar as análises
+    tab1, tab2 = st.tabs(["📅 Análise por Ano", "🗺️ Análise por Região"])
+    
+    with tab1:
+        # Filtros interativos de anos (apenas para análise por ano)
+        st.markdown("#### Filtros de Análise")
+        
+        # Seleção de anos disponíveis
+        anos_disponiveis = df_anos['Ano'].tolist()
+        anos_selecionados = st.multiselect(
+            "📅 Selecione os anos para análise:",
+            options=anos_disponiveis,
+            default=anos_disponiveis,
+            help="Selecione um ou mais anos para comparar"
+        )
+        
+        if anos_selecionados:
+            # Filtrar dados pelos anos selecionados
+            df_filtrado = df_anos[df_anos['Ano'].isin(anos_selecionados)].copy()
+            df_filtrado = df_filtrado.sort_values('Ano')
+            
+            # Criar dados para análise (excluindo 2025)
+            df_analise = df_filtrado[df_filtrado['Ano'] != 2025].copy()
+            
+            # Gráficos interativos (incluindo 2025 para visualização)
+            create_interactive_charts(df_filtrado)
+            
+            # Estatísticas resumidas (excluindo 2025)
+            if len(df_analise) > 0:
+                create_summary_statistics(df_analise, [ano for ano in anos_selecionados if ano != 2025])
+            else:
+                st.info("ℹ️ Selecione anos diferentes de 2025 para análise estatística.")
+        else:
+            st.warning("⚠️ Selecione pelo menos um ano para análise.")
+    
+    with tab2:
+        # Análise por região (sem filtros de ano)
+        create_sinistros_por_regiao_chart()
+
+def create_variation_analysis(df_filtrado, modo_analise):
+    """
+    Cria análise de variação entre períodos selecionados.
+    """
+    st.markdown("#### 📈 Análise de Variação")
+    
+    if modo_analise == "Variação entre Períodos":
+        # Análise entre primeiro e último ano selecionado
+        primeiro_ano = df_filtrado['Ano'].min()
+        ultimo_ano = df_filtrado['Ano'].max()
+        
+        primeiro_acidentes = df_filtrado[df_filtrado['Ano'] == primeiro_ano]['Acidentes'].iloc[0]
+        ultimo_acidentes = df_filtrado[df_filtrado['Ano'] == ultimo_ano]['Acidentes'].iloc[0]
+        
+        variacao_absoluta = ultimo_acidentes - primeiro_acidentes
+        variacao_percentual = ((ultimo_acidentes - primeiro_acidentes) / primeiro_acidentes * 100) if primeiro_acidentes > 0 else 0
+        
+        col1, col2, col3, col4 = st.columns(4)
+        
+        with col1:
+            st.metric(
+                f"Acidentes {primeiro_ano}",
+                f"{primeiro_acidentes:,}",
+                delta=None
+            )
+        
+        with col2:
+            st.metric(
+                f"Acidentes {ultimo_ano}",
+                f"{ultimo_acidentes:,}",
+                delta=f"{variacao_absoluta:+,}" if variacao_absoluta != 0 else "0"
+            )
+        
+        with col3:
+            st.metric(
+                "Variação Absoluta",
+                f"{variacao_absoluta:+,}",
+                delta=f"{variacao_percentual:+.1f}%" if variacao_percentual != 0 else "0%"
+            )
+        
+        with col4:
+            st.metric(
+                "Variação Percentual",
+                f"{variacao_percentual:+.1f}%",
+                delta="Melhoria" if variacao_absoluta < 0 else "Piora" if variacao_absoluta > 0 else "Estável"
+            )
+        
+        # Interpretação da variação
+        if variacao_absoluta < 0:
+            st.success(f"✅ **Tendência Positiva**: Redução de {abs(variacao_absoluta):,} acidentes ({abs(variacao_percentual):.1f}%) entre {primeiro_ano} e {ultimo_ano}")
+        elif variacao_absoluta > 0:
+            st.error(f"⚠️ **Tendência Negativa**: Aumento de {variacao_absoluta:,} acidentes ({variacao_percentual:.1f}%) entre {primeiro_ano} e {ultimo_ano}")
+        else:
+            st.info(f"📊 **Tendência Estável**: Nenhuma variação entre {primeiro_ano} e {ultimo_ano}")
+    
+
+def create_interactive_charts(df_filtrado):
+    """
+    Cria gráfico de barras comparativo.
+    """
+    st.markdown("#### 📊 Visualização Interativas")
+    
+    # Gráfico de barras comparativo
+    fig = go.Figure()
+    
+    fig.add_trace(go.Bar(
+        x=df_filtrado['Ano'],
+        y=df_filtrado['Acidentes'],
+        marker_color='#2E86AB',  # Cor única para todas as barras
+        text=df_filtrado['Acidentes'],
+        textposition='auto',
+        hovertemplate='<b>%{x}</b><br>Acidentes: %{y:,}<extra></extra>'
+    ))
+    
+    fig.update_layout(
+        title="Comparação de Acidentes por Ano",
+        xaxis_title="Ano",
+        yaxis_title="Número de Acidentes",
+        height=500,
+        showlegend=False
+    )
+    
+    st.plotly_chart(fig, use_container_width=True)
+    
+
+def create_summary_statistics(df_filtrado, anos_selecionados):
+    """
+    Cria estatísticas resumidas comparando primeiro e último ano.
+    """
+    st.markdown("#### 📊 Análise Comparativa")
+    
+    if len(df_filtrado) >= 2:
+        # Análise entre primeiro e último ano
+        primeiro_ano = df_filtrado['Ano'].min()
+        ultimo_ano = df_filtrado['Ano'].max()
+        
+        primeiro_acidentes = df_filtrado[df_filtrado['Ano'] == primeiro_ano]['Acidentes'].iloc[0]
+        ultimo_acidentes = df_filtrado[df_filtrado['Ano'] == ultimo_ano]['Acidentes'].iloc[0]
+        
+        variacao_absoluta = ultimo_acidentes - primeiro_acidentes
+        variacao_percentual = ((ultimo_acidentes - primeiro_acidentes) / primeiro_acidentes * 100) if primeiro_acidentes > 0 else 0
+        
+        # Determinar cores apenas para porcentagem e status
+        cor_percentual = "#000000"  # Preto normal
+        cor_status = "#000000"  # Preto normal
+        
+        if variacao_absoluta > 0:
+            cor_percentual = "#FF4444"  # Vermelho para piora
+            cor_status = "#FF4444"  # Vermelho para piora
+        elif variacao_absoluta < 0:
+            cor_percentual = "#44AA44"  # Verde para melhoria
+            cor_status = "#44AA44"  # Verde para melhoria
+        
+        col1, col2, col3, col4 = st.columns(4)
+        
+        with col1:
+            st.markdown(f"**Acidentes {primeiro_ano}**")
+            st.markdown(f"<h3>{primeiro_acidentes:,}</h3>", unsafe_allow_html=True)
+        
+        with col2:
+            st.markdown(f"**Acidentes {ultimo_ano}**")
+            st.markdown(f"<h3>{ultimo_acidentes:,}</h3>", unsafe_allow_html=True)
+            if variacao_absoluta != 0:
+                st.markdown(f"<p>{variacao_absoluta:+,}</p>", unsafe_allow_html=True)
+        
+        with col3:
+            st.markdown("**Variação Absoluta**")
+            st.markdown(f"<h3>{variacao_absoluta:+,}</h3>", unsafe_allow_html=True)
+            st.markdown(f"<p>{variacao_percentual:+.1f}%</p>", unsafe_allow_html=True)
+        
+        with col4:
+            st.markdown("**Variação Percentual**")
+            st.markdown(f"<h3 style='color: {cor_percentual};'>{variacao_percentual:+.1f}%</h3>", unsafe_allow_html=True)
+            if variacao_absoluta > 0:
+                st.markdown(f"<p style='color: {cor_status}; font-weight: bold;'>Piora</p>", unsafe_allow_html=True)
+            elif variacao_absoluta < 0:
+                st.markdown(f"<p style='color: {cor_status}; font-weight: bold;'>Melhoria</p>", unsafe_allow_html=True)
+            else:
+                st.markdown("<p style='color: #666666; font-weight: bold;'>Estável</p>", unsafe_allow_html=True)
+        
+        # Interpretação da variação com cores
+        if variacao_absoluta < 0:
+            st.success(f"✅ **Tendência Positiva**: Redução de {abs(variacao_absoluta):,} acidentes ({abs(variacao_percentual):.1f}%) entre {primeiro_ano} e {ultimo_ano}")
+        elif variacao_absoluta > 0:
+            st.error(f"⚠️ **Tendência Negativa**: Aumento de {variacao_absoluta:,} acidentes ({variacao_percentual:.1f}%) entre {primeiro_ano} e {ultimo_ano}")
+        else:
+            st.info(f"📊 **Tendência Estável**: Nenhuma variação entre {primeiro_ano} e {ultimo_ano}")
+    else:
+        st.info("ℹ️ Selecione pelo menos 2 anos para análise comparativa.")
+
+def create_sinistros_por_ano_chart():
+    """
+    Cria gráfico interativo de sinistros por ano baseado nos dados da imagem.
+    """
+    import plotly.graph_objects as go
+    
+    # Dados baseados na imagem fornecida
+    anos = [2019, 2020, 2021, 2022, 2023, 2024, 2025]
+    acidentes = [13055, 11757, 13032, 13643, 14219, 14803, 4795]
+    
+    # Criar gráfico de barras
+    fig = go.Figure()
+    
+    # Adicionar barras
+    fig.add_trace(go.Bar(
+        x=anos,
+        y=acidentes,
+        marker_color='#3498DB',
+        text=acidentes,
+        textposition='auto',
+        hovertemplate='<b>Ano:</b> %{x}<br><b>Acidentes:</b> %{y:,}<extra></extra>'
+    ))
+    
+    # Configurar layout
+    fig.update_layout(
+        title='Quantidade de Acidentes por Ano - São Paulo (2019-2025)',
+        xaxis_title='Ano',
+        yaxis_title='Quantidade de Acidentes',
+        height=500,
+        showlegend=False,
+        xaxis=dict(tickmode='linear', dtick=1)
+    )
+    
+    # Adicionar anotação com total
+    total_acidentes = sum(acidentes)
+    
+    st.plotly_chart(fig, width='stretch')
+    
+    # Nota sobre 2025 abaixo do gráfico
+    st.markdown("* Dados de 2025 registrados apenas até maio")
+    
+    # Mostrar apenas total de acidentes
+    col1, col2 = st.columns(2)
+    with col1:
+        st.metric("Total de Acidentes", f"{total_acidentes:,}")
+    with col2:
+        st.metric("Período Analisado", "2019-2025*")
+
+
+def create_sinistros_por_regiao_chart():
+    """
+    Cria análises visuais completas de sinistros por região com múltiplas visualizações e métricas.
+    """
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+    
+    # Dados baseados na imagem fornecida
+    regioes = ['Centro', 'Oeste', 'Sul', 'Leste', 'Norte']
+    acidentes = [5818, 13298, 30567, 23053, 13272]
+    taxas = [137.4, 129.1, 76.6, 61.7, 60.1]
+    populacoes = [424000, 1029000, 3990000, 3735000, 2205000]  # População estimada por região
+    
+    # Calcular métricas adicionais
+    total_acidentes = sum(acidentes)
+    total_populacao = sum(populacoes)
+    taxa_geral = (total_acidentes / total_populacao) * 10000
+    
+    # 1. GRÁFICO COMPARATIVO: Acidentes vs População
+    st.markdown("#### 📈 Comparação: Acidentes vs População por Região")
+    
+    fig1 = make_subplots(
+        rows=1, cols=2,
+        subplot_titles=('Número de Acidentes', 'População (milhões)'),
+        specs=[[{"secondary_y": False}, {"secondary_y": False}]]
+    )
+    
+    # Gráfico de acidentes
+    fig1.add_trace(
+        go.Bar(x=regioes, y=acidentes, name='Acidentes', marker_color='#FF6B6B'),
+        row=1, col=1
+    )
+    
+    # Gráfico de população (em milhões)
+    populacao_milhoes = [p/1000000 for p in populacoes]
+    fig1.add_trace(
+        go.Bar(x=regioes, y=populacao_milhoes, name='População (milhões)', marker_color='#4ECDC4'),
+        row=1, col=2
+    )
+    
+    fig1.update_layout(
+        title='Comparação: Acidentes vs População por Região',
+        height=400,
+        showlegend=False
+    )
+    
+    fig1.update_xaxes(title_text="Região", row=1, col=1)
+    fig1.update_xaxes(title_text="Região", row=1, col=2)
+    fig1.update_yaxes(title_text="Número de Acidentes", row=1, col=1)
+    fig1.update_yaxes(title_text="População (milhões)", row=1, col=2)
+    
+    st.plotly_chart(fig1, width='stretch')
+    
+    # 2. GRÁFICO PRINCIPAL: Taxa por 10k habitantes
+    st.markdown("#### 📊 Taxa de Acidentes por 10.000 Habitantes")
+    
+    fig2 = go.Figure()
+    
+    # Cor única para todas as barras
+    fig2.add_trace(go.Bar(
+        x=regioes,
+        y=taxas,
+        marker_color='#2E86AB',  # Cor única azul
+        text=[f'{taxa:.1f} por 10k<br>({acidente:,} acidentes)' for taxa, acidente in zip(taxas, acidentes)],
+        textposition='auto',
+        hovertemplate='<b>Região:</b> %{x}<br><b>Taxa:</b> %{y} por 10k<br><b>Acidentes:</b> %{customdata}<extra></extra>',
+        customdata=acidentes
+    ))
+    
+    fig2.update_layout(
+        title='Taxa de Acidentes por 10.000 Habitantes por Região - São Paulo',
+        xaxis_title='Região',
+        yaxis_title='Acidentes por 10.000 habitantes',
+        height=500,
+        showlegend=False,
+        xaxis=dict(tickangle=-45)
+    )
+    
+    st.plotly_chart(fig2, width='stretch')
+    
+    # 3. MÉTRICAS RESUMIDAS
+    st.markdown("#### 📊 Estatísticas Resumidas")
+    
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.metric("Total de Acidentes", f"{total_acidentes:,}")
+    
+    with col2:
+        st.metric("Total de População", f"{total_populacao:,}")
+    
+    with col3:
+        st.metric("Taxa Geral", f"{taxa_geral:.1f} por 10k")
+    
+    with col4:
+        # Região com maior taxa
+        regiao_maior_taxa = regioes[taxas.index(max(taxas))]
+        st.metric("Maior Taxa", f"{regiao_maior_taxa}")
+    
+    # 6. ANÁLISE COMPARATIVA
+    st.markdown("#### 🔍 Análise Comparativa")
     
     col1, col2 = st.columns(2)
     
     with col1:
-        # Distribuição por mês
-        if not gdf_sinistros_filtrados.empty:
-            gdf_sinistros_filtrados['mes'] = gdf_sinistros_filtrados['data_acidente'].dt.month_name()
-            mes_counts = gdf_sinistros_filtrados['mes'].value_counts()
-            st.write("**Distribuição por Mês:**")
-            st.dataframe(mes_counts.reset_index().rename(columns={'mes': 'Mês', 'count': 'Quantidade'}))
+        st.markdown("**📈 Região com Maior Taxa:**")
+        idx_maior = taxas.index(max(taxas))
+        st.info(f"**{regioes[idx_maior]}**: {max(taxas):.1f} acidentes por 10k habitantes ({acidentes[idx_maior]:,} acidentes)")
+        
+        st.markdown("**📉 Região com Menor Taxa:**")
+        idx_menor = taxas.index(min(taxas))
+        st.success(f"**{regioes[idx_menor]}**: {min(taxas):.1f} acidentes por 10k habitantes ({acidentes[idx_menor]:,} acidentes)")
     
     with col2:
-        # Distribuição por dia da semana
-        if not gdf_sinistros_filtrados.empty:
-            gdf_sinistros_filtrados['dia_semana'] = gdf_sinistros_filtrados['data_acidente'].dt.day_name()
-            dia_counts = gdf_sinistros_filtrados['dia_semana'].value_counts()
-            st.write("**Distribuição por Dia da Semana:**")
-            st.dataframe(dia_counts.reset_index().rename(columns={'dia_semana': 'Dia da Semana', 'count': 'Quantidade'}))
+        st.markdown("**📊 Diferença entre Maior e Menor:**")
+        diferenca_taxa = max(taxas) - min(taxas)
+        diferenca_acidentes = max(acidentes) - min(acidentes)
+        st.warning(f"**Diferença de Taxa**: {diferenca_taxa:.1f} pontos por 10k")
+        st.warning(f"**Diferença de Acidentes**: {diferenca_acidentes:,} acidentes")
+        
+        # Calcular proporção
+        proporcao = max(taxas) / min(taxas)
+        st.info(f"**Proporção**: A região com maior taxa tem {proporcao:.1f}x mais acidentes por habitante")
+    
+    # 7. INSIGHTS E RECOMENDAÇÕES
+    st.markdown("#### 💡 Insights e Recomendações")
+    
+    # Identificar padrões
+    regiao_centro_idx = regioes.index('Centro')
+    regiao_sul_idx = regioes.index('Sul')
+    
+    insights = []
+    
+    if taxas[regiao_centro_idx] > 100:
+        insights.append("🏙️ **Centro**: Alta concentração de acidentes por habitante - possível necessidade de medidas específicas")
+    
+    if acidentes[regiao_sul_idx] == max(acidentes):
+        insights.append("🌆 **Sul**: Maior número absoluto de acidentes - região com maior população e maior volume de acidentes")
+    
+    if max(taxas) / min(taxas) > 2:
+        insights.append("⚠️ **Desigualdade Regional**: Grande diferença entre regiões - políticas específicas podem ser necessárias")
+    
+    for insight in insights:
+        st.markdown(insight)
+
+def create_comparative_map(gdf_sinistros, gdf_faixas_existentes, raio_selecionado="30m"):
+    """
+    Cria um mapa comparativo interativo das faixas azuis com cores baseadas na evolução dos sinistros.
+    
+    Args:
+        gdf_sinistros: GeoDataFrame com dados de sinistros filtrados
+        gdf_faixas_existentes: GeoDataFrame com faixas existentes
+        raio_selecionado: Raio de atribuição selecionado (10m, 30m, 50m)
+    """
+    if gdf_sinistros.empty or gdf_faixas_existentes.empty:
+        st.info("Não há dados suficientes para criar o mapa comparativo.")
+        return
+    
+    try:
+        # Calcular estatísticas comparativas por faixa
+        stats_comparativas = _calculate_comparative_stats(gdf_sinistros, gdf_faixas_existentes, raio_selecionado)
+        
+        # Centro de São Paulo para melhor visualização de todas as faixas
+        lat_center = -23.7455  # Latitude do centro de São Paulo (mais preciso)
+        lon_center = -46.6333  # Longitude do centro de São Paulo (mais preciso)
+        
+        # Criar mapa base
+        mapa = folium.Map(
+            location=[lat_center, lon_center],
+            zoom_start=11,
+            tiles='OpenStreetMap'
+        )
+        
+        # Adicionar faixas coloridas por evolução
+        _add_colored_faixas_to_map(mapa, gdf_faixas_existentes, stats_comparativas)
+        
+        # Adicionar legenda
+        _add_comparative_legend(mapa, raio_selecionado)
+        
+        # Adicionar controles
+        _add_map_controls(mapa)
+        
+        # Adicionar informações estatísticas
+        _add_comparative_statistics(mapa, stats_comparativas, raio_selecionado)
+        
+        # Exibir mapa
+        _display_map(mapa)
+        
+    except Exception as e:
+        st.error(f"Erro ao criar mapa comparativo: {str(e)}")
+
+def _calculate_comparative_stats(gdf_sinistros, gdf_faixas_existentes, raio_selecionado):
+    """Calcula estatísticas comparativas por faixa"""
+    # Separar períodos
+    sinistros_antes = gdf_sinistros[gdf_sinistros['periodo_relativo'] == 'ANTES']
+    sinistros_depois = gdf_sinistros[gdf_sinistros['periodo_relativo'] == 'DEPOIS']
+    
+    # Agrupar por faixa e contar sinistros ANTES
+    stats_antes = sinistros_antes.groupby('nome_faixa_azul').agg({
+        'id_sinistro': 'count',
+        'vitimas_fatais': 'sum',
+        'vitimas_graves': 'sum',
+        'vitimas_leves': 'sum',
+        'vitimas_nao_disponivel': 'sum'
+    }).reset_index()
+    
+    stats_antes.columns = ['nome_faixa', 'acidentes_antes', 'vitimas_fatais_antes', 
+                          'vitimas_graves_antes', 'vitimas_leves_antes', 'vitimas_nao_disponivel_antes']
+    
+    # Agrupar por faixa e contar sinistros DEPOIS
+    stats_depois = sinistros_depois.groupby('nome_faixa_azul').agg({
+        'id_sinistro': 'count',
+        'vitimas_fatais': 'sum',
+        'vitimas_graves': 'sum',
+        'vitimas_leves': 'sum',
+        'vitimas_nao_disponivel': 'sum'
+    }).reset_index()
+    
+    stats_depois.columns = ['nome_faixa', 'acidentes_depois', 'vitimas_fatais_depois', 
+                           'vitimas_graves_depois', 'vitimas_leves_depois', 'vitimas_nao_disponivel_depois']
+    
+    # Criar lista de todas as faixas existentes
+    todas_faixas = gdf_faixas_existentes['Principal Base'].unique()
+    
+    # Criar DataFrame com todas as faixas
+    todas_faixas_df = pd.DataFrame({'nome_faixa': todas_faixas})
+    
+    # Fazer merge das estatísticas com todas as faixas
+    stats_comparativas = pd.merge(todas_faixas_df, stats_antes, on='nome_faixa', how='left')
+    stats_comparativas = pd.merge(stats_comparativas, stats_depois, on='nome_faixa', how='left')
+    
+    # Preencher valores NaN com 0
+    stats_comparativas = stats_comparativas.fillna(0)
+    
+    # Calcular variações
+    stats_comparativas['variacao_absoluta'] = (
+        stats_comparativas['acidentes_depois'] - 
+        stats_comparativas['acidentes_antes']
+    )
+    
+    # Calcular variação percentual
+    def calcular_variacao_percentual(antes, depois):
+        if antes == 0:
+            return 100 if depois > 0 else 0
+        return ((depois - antes) / antes) * 100
+    
+    stats_comparativas['variacao_percentual'] = stats_comparativas.apply(
+        lambda row: calcular_variacao_percentual(row['acidentes_antes'], row['acidentes_depois']), 
+        axis=1
+    )
+    
+    # Classificar evolução
+    def classificar_evolucao(variacao_absoluta, variacao_percentual):
+        if variacao_absoluta < 0:
+            return "Diminuição"
+        elif variacao_absoluta > 0:
+            return "Aumento"
+        else:
+            return "Neutro"
+    
+    stats_comparativas['evolucao'] = stats_comparativas.apply(
+        lambda row: classificar_evolucao(row['variacao_absoluta'], row['variacao_percentual']), 
+        axis=1
+    )
+    
+    # Calcular totais de vítimas
+    stats_comparativas['total_vitimas_antes'] = (
+        stats_comparativas['vitimas_fatais_antes'] + 
+        stats_comparativas['vitimas_graves_antes'] + 
+        stats_comparativas['vitimas_leves_antes'] + 
+        stats_comparativas['vitimas_nao_disponivel_antes']
+    )
+    
+    stats_comparativas['total_vitimas_depois'] = (
+        stats_comparativas['vitimas_fatais_depois'] + 
+        stats_comparativas['vitimas_graves_depois'] + 
+        stats_comparativas['vitimas_leves_depois'] + 
+        stats_comparativas['vitimas_nao_disponivel_depois']
+    )
+    
+    return stats_comparativas
+
+def _add_colored_faixas_to_map(mapa, gdf_faixas_existentes, stats_comparativas):
+    """Adiciona faixas coloridas por evolução dos sinistros"""
+    grupo_faixas = folium.FeatureGroup(name="🛣️ Faixas Azuis (Evolução)", show=True)
+    
+    for idx, faixa_shapefile in gdf_faixas_existentes.iterrows():
+        nome_faixa = faixa_shapefile.get('Principal Base', f'Faixa {idx}')
+        
+        # Buscar estatísticas da faixa
+        stats_faixa = stats_comparativas[
+            stats_comparativas['nome_faixa'] == nome_faixa
+        ]
+        
+        if len(stats_faixa) > 0:
+            stats = stats_faixa.iloc[0]
+            evolucao = stats['evolucao']
+            acidentes_antes = int(stats['acidentes_antes'])
+            acidentes_depois = int(stats['acidentes_depois'])
+            variacao_absoluta = int(stats['variacao_absoluta'])
+            variacao_percentual = round(stats['variacao_percentual'], 1)
+            
+            # Obter cor baseada na evolução
+            cor = _get_evolution_color(evolucao)
+            
+            # Criar popup com informações detalhadas
+            popup_text = f"""
+            <div style="font-family: Arial; width: 280px;">
+                <h4 style="color: {cor}; margin: 0 0 10px 0;">{nome_faixa}</h4>
+                <p style="margin: 5px 0;"><strong>Evolução:</strong> {evolucao}</p>
+                <hr style="margin: 8px 0;">
+                <p style="margin: 5px 0;"><strong>Acidentes ANTES:</strong> {acidentes_antes}</p>
+                <p style="margin: 5px 0;"><strong>Acidentes DEPOIS:</strong> {acidentes_depois}</p>
+                <p style="margin: 5px 0;"><strong>Variação Absoluta:</strong> {variacao_absoluta:+d}</p>
+                <p style="margin: 5px 0;"><strong>Variação Percentual:</strong> {variacao_percentual:+.1f}%</p>
+                <hr style="margin: 8px 0;">
+                <p style="margin: 5px 0;"><strong>Total Vítimas ANTES:</strong> {int(stats['total_vitimas_antes'])}</p>
+                <p style="margin: 5px 0;"><strong>Total Vítimas DEPOIS:</strong> {int(stats['total_vitimas_depois'])}</p>
+            </div>
+            """
+        else:
+            # Faixa sem dados
+            cor = '#9E9E9E'  # Cinza
+            evolucao = "Sem dados"
+            
+            popup_text = f"""
+            <div style="font-family: Arial; width: 250px;">
+                <h4 style="color: #666; margin: 0 0 10px 0;">{nome_faixa}</h4>
+                <p style="margin: 5px 0;"><strong>Evolução:</strong> Sem dados</p>
+            </div>
+            """
+        
+        # Adicionar geometria da faixa
+        if faixa_shapefile.geometry.geom_type == 'LineString':
+            coords = [[point[1], point[0]] for point in faixa_shapefile.geometry.coords]
+            folium.PolyLine(
+                coords,
+                color=cor,
+                weight=6,
+                opacity=0.8,
+                popup=folium.Popup(popup_text, max_width=350)
+            ).add_to(grupo_faixas)
+    
+    grupo_faixas.add_to(mapa)
+
+def _get_evolution_color(evolucao):
+    """Retorna a cor baseada na evolução dos sinistros"""
+    cores = {
+        'Diminuição': '#4CAF50',  # Verde
+        'Neutro': '#FF9800',      # Laranja
+        'Aumento': '#F44336'      # Vermelho
+    }
+    return cores.get(evolucao, '#9E9E9E')  # Cinza como padrão
+
+def _add_comparative_legend(mapa, raio_selecionado):
+    """Adiciona legenda explicando as cores de evolução"""
+    # Criar texto da legenda
+    legenda_html = f"""
+    <div style="position: fixed; 
+                bottom: 50px; 
+                left: 50px; 
+                width: 220px; 
+                background-color: white; 
+                border: 2px solid #ccc; 
+                border-radius: 5px; 
+                padding: 10px; 
+                font-family: Arial; 
+                font-size: 12px; 
+                z-index: 1000;
+                box-shadow: 0 0 10px rgba(0,0,0,0.3);">
+        <h4 style="margin: 0 0 10px 0; color: #333;">📊 Evolução dos Acidentes ({raio_selecionado})</h4>
+    """
+    
+    # Adicionar cores de evolução
+    evolucoes = [
+        ('Diminuição', '#4CAF50'),
+        ('Neutro', '#FF9800'),
+        ('Aumento', '#F44336')
+    ]
+    
+    for evolucao, cor in evolucoes:
+        legenda_html += f"""
+        <div style="margin: 5px 0;">
+            <span style="display: inline-block; width: 20px; height: 15px; background-color: {cor}; border: 1px solid #333; margin-right: 8px;"></span>
+            <span>{evolucao}</span>
+        </div>
+        """
+    
+    legenda_html += """
+        <hr style="margin: 10px 0;">
+        <p style="margin: 5px 0; font-size: 10px; color: #666;">
+            🛣️ Comparação ANTES vs DEPOIS da implementação
+        </p>
+    </div>
+    """
+    
+    # Adicionar ao mapa
+    mapa.get_root().html.add_child(folium.Element(legenda_html))
+
+def _add_map_controls(mapa):
+    """Adiciona controles ao mapa"""
+    # Adicionar controle de camadas posicionado à esquerda
+    layer_control = folium.LayerControl(collapsed=False)
+    
+    # CSS personalizado para posicionar o controle à esquerda
+    layer_control_css = """
+    <style>
+    .leaflet-control-layers {
+        position: fixed !important;
+        top: 10px !important;
+        left: 10px !important;
+        right: auto !important;
+        z-index: 1000 !important;
+    }
+    .leaflet-control-layers-toggle {
+        background-color: white !important;
+        border: 2px solid #ccc !important;
+        border-radius: 5px !important;
+        box-shadow: 0 0 10px rgba(0,0,0,0.3) !important;
+    }
+    </style>
+    """
+    mapa.get_root().html.add_child(folium.Element(layer_control_css))
+    
+    layer_control.add_to(mapa)
+    
+    # Adicionar plugin de medição
+    plugins.MeasureControl().add_to(mapa)
+
+def _add_comparative_statistics(mapa, stats_comparativas, raio_selecionado):
+    """Adiciona informações estatísticas ao mapa"""
+    total_antes = stats_comparativas['acidentes_antes'].sum()
+    total_depois = stats_comparativas['acidentes_depois'].sum()
+    variacao_total = total_depois - total_antes
+    variacao_percentual_total = ((total_depois - total_antes) / total_antes * 100) if total_antes > 0 else 0
+    
+    evolucao_counts = stats_comparativas['evolucao'].value_counts()
+    
+    stats_text = f"""
+    <div style="position: fixed; 
+                top: 10px; 
+                right: 10px; 
+                width: 320px; 
+                height: 280px; 
+                background-color: white; 
+                border: 2px solid #ccc; 
+                border-radius: 5px; 
+                padding: 15px; 
+                font-family: Arial; 
+                font-size: 12px; 
+                z-index: 1000;
+                box-shadow: 0 0 10px rgba(0,0,0,0.3);
+                overflow-y: auto;">
+        <h4 style="margin: 0 0 15px 0; color: #333;">📊 Estatísticas Comparativas ({raio_selecionado})</h4>
+        <p style="margin: 8px 0;"><strong>Total ANTES:</strong> {int(total_antes)}</p>
+        <p style="margin: 8px 0;"><strong>Total DEPOIS:</strong> {int(total_depois)}</p>
+        <p style="margin: 8px 0;"><strong>Variação Total:</strong> {int(variacao_total):+d}</p>
+        <p style="margin: 8px 0;"><strong>Variação %:</strong> {variacao_percentual_total:+.1f}%</p>
+        <hr style="margin: 12px 0;">
+        <p style="margin: 8px 0;"><strong>Distribuição por Evolução:</strong></p>
+        <p style="margin: 5px 0; font-size: 11px;">🟢 Diminuição: {evolucao_counts.get('Diminuição', 0)} faixas</p>
+        <p style="margin: 5px 0; font-size: 11px;">🟠 Neutro: {evolucao_counts.get('Neutro', 0)} faixas</p>
+        <p style="margin: 5px 0; font-size: 11px;">🔴 Aumento: {evolucao_counts.get('Aumento', 0)} faixas</p>
+    </div>
+    """
+    
+    # Adicionar ao mapa
+    mapa.get_root().html.add_child(folium.Element(stats_text))
+
+def _display_map(mapa):
+    """Exibe o mapa no Streamlit"""
+    try:
+        # Obter o HTML do mapa diretamente
+        mapa_html = mapa._repr_html_()
+        
+        # Exibir mapa
+        st.components.v1.html(mapa_html, height=600)
+        
+    except Exception as e:
+        # Fallback: usar arquivo temporário com nome único
+        temp_filename = f"mapa_{uuid.uuid4().hex}.html"
+        temp_path = os.path.join(tempfile.gettempdir(), temp_filename)
+        
+        try:
+            # Salvar mapa
+            mapa.save(temp_path)
+            
+            # Ler conteúdo
+            with open(temp_path, 'r', encoding='utf-8') as f:
+                mapa_html = f.read()
+            
+            # Exibir mapa
+            st.components.v1.html(mapa_html, height=600)
+            
+        except Exception as e2:
+            st.error(f"Erro ao criar mapa: {str(e2)}")
+        finally:
+            # Limpar arquivo temporário
+            if os.path.exists(temp_path):
+                try:
+                    os.unlink(temp_path)
+                except OSError:
+                    pass

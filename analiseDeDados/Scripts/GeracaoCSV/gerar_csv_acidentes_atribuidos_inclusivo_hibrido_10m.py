@@ -978,26 +978,26 @@ class GeradorCSVAcidentesAtribuidosInclusivoHibrido:
     def _adicionar_registro_neutro(self, lista_acidentes_atribuidos, nome_principal, periodo_relativo, data_implementacao_media, periodos):
         """Adiciona um registro neutro (0 acidentes) para uma faixa em um período específico"""
         registro_neutro = {
-            'id_sinistro': '',  # Vazio para registros neutros
+            'id_sinistro': 'NEUTRO_REGISTRO',  # Identificador especial para registros neutros
             'nome_faixa_azul': nome_principal,
             'periodo_relativo': periodo_relativo,
-            'data_acidente': '',  # Vazio para registros neutros
+            'data_acidente': 'N/A',  # Identificador especial para registros neutros
             'data_implementacao_faixa': data_implementacao_media.strftime('%d/%m/%Y'),
             'tipo_analise_periodo': periodos['tipo_analise'],
             'periodo_antes_dias': periodos['periodo_antes'],
             'periodo_depois_dias': periodos['periodo_depois'],
-            'latitude': '',  # Vazio para registros neutros
-            'longitude': '',  # Vazio para registros neutros
+            'latitude': 'N/A',  # Identificador especial para registros neutros
+            'longitude': 'N/A',  # Identificador especial para registros neutros
             'raio_atribuicao_metros': 'N/A',  # Não aplicável para registros neutros
             'metodo_atribuicao': 'NEUTRO',  # Método especial para registros neutros
-            'tipo_vitima': '',  # Vazio para registros neutros
+            'tipo_vitima': 'N/A',  # Identificador especial para registros neutros
             'vitimas_fatais': 0,
             'vitimas_graves': 0,
             'vitimas_leves': 0,
             'vitimas_nao_disponivel': 0,
-            'logradouro': '',  # Vazio para registros neutros
-            'municipio': '',  # Vazio para registros neutros
-            'dias_da_implementacao': ''  # Vazio para registros neutros
+            'logradouro': 'N/A',  # Identificador especial para registros neutros
+            'municipio': 'N/A',  # Identificador especial para registros neutros
+            'dias_da_implementacao': 'N/A'  # Identificador especial para registros neutros
         }
         
         lista_acidentes_atribuidos.append(registro_neutro)

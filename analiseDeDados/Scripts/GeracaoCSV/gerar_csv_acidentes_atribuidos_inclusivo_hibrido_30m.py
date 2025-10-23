@@ -975,29 +975,30 @@ class GeradorCSVAcidentesAtribuidosInclusivoHibrido:
     def _adicionar_registro_neutro(self, lista_acidentes_atribuidos, nome_principal, periodo_relativo, data_implementacao_media, periodos):
         """Adiciona um registro neutro (0 acidentes) para uma faixa em um período específico"""
         registro_neutro = {
-            'id_sinistro': '',  # Vazio para registros neutros
+            'id_sinistro': 'NEUTRO_REGISTRO',  # Identificador especial para registros neutros
             'nome_faixa_azul': nome_principal,
             'periodo_relativo': periodo_relativo,
-            'data_acidente': '',  # Vazio para registros neutros
+            'data_acidente': 'N/A',  # Identificador especial para registros neutros
             'data_implementacao_faixa': data_implementacao_media.strftime('%d/%m/%Y'),
             'tipo_analise_periodo': periodos['tipo_analise'],
             'periodo_antes_dias': periodos['periodo_antes'],
             'periodo_depois_dias': periodos['periodo_depois'],
-            'latitude': '',  # Vazio para registros neutros
-            'longitude': '',  # Vazio para registros neutros
+            'latitude': 'N/A',  # Identificador especial para registros neutros
+            'longitude': 'N/A',  # Identificador especial para registros neutros
             'raio_atribuicao_metros': 'N/A',  # Não aplicável para registros neutros
             'metodo_atribuicao': 'NEUTRO',  # Método especial para registros neutros
-            'tipo_vitima': '',  # Vazio para registros neutros
+            'tipo_vitima': 'N/A',  # Identificador especial para registros neutros
             'vitimas_fatais': 0,
             'vitimas_graves': 0,
             'vitimas_leves': 0,
             'vitimas_nao_disponivel': 0,
-            'logradouro': '',  # Vazio para registros neutros
-            'municipio': '',  # Vazio para registros neutros
-            'dias_da_implementacao': ''  # Vazio para registros neutros
+            'logradouro': 'N/A',  # Identificador especial para registros neutros
+            'municipio': 'N/A',  # Identificador especial para registros neutros
+            'dias_da_implementacao': 'N/A'  # Identificador especial para registros neutros
         }
         
         lista_acidentes_atribuidos.append(registro_neutro)
+    
     
     def gerar_csv_acidentes_atribuidos(self, arquivo_saida="acidentes_atribuidos_faixas_azuis_inclusivo_hibrido_30m.csv"):
         """Gera CSV com todos os acidentes atribuidos a cada faixa azul - VERSÃO INCLUSIVA HÍBRIDA"""
@@ -1022,6 +1023,13 @@ class GeradorCSVAcidentesAtribuidosInclusivoHibrido:
         print("      • Avenida Jacu Pêssego: Logradouros específicos (AVENIDA JACU PÊSSEGO, etc.)")
         print("      • Avenida Jacu Pêssego: Exclusão de IDs específicos (localizados muito longe das faixas)")
         print("   6. INCLUIR TODAS AS FAIXAS: Mesmo faixas com 0 acidentes serão incluídas como neutras")
+        print("   7. REGISTROS NEUTROS: Faixas sem acidentes recebem registros especiais:")
+        print("      • id_sinistro: 'NEUTRO_REGISTRO'")
+        print("      • data_acidente: 'N/A'")
+        print("      • latitude/longitude: 'N/A'")
+        print("      • metodo_atribuicao: 'NEUTRO'")
+        print("      • Todas as vítimas: 0")
+        print("      • Mantidos para análise completa de todas as faixas")
         
         lista_acidentes_atribuidos = []
         faixas_processadas = []  # Para rastrear quais faixas foram processadas
@@ -1169,11 +1177,11 @@ class GeradorCSVAcidentesAtribuidosInclusivoHibrido:
 
 def main():
     """Função principal para gerar o CSV de acidentes atribuidos - VERSÃO INCLUSIVA HÍBRIDA"""
-    print("🚀 Gerador de CSV com Acidentes Atribuidos as Faixas Azuis - VERSÃO INCLUSIVA HÍBRIDA")
+    print("Gerador de CSV com Acidentes Atribuidos as Faixas Azuis - VERSAO INCLUSIVA HIBRIDA")
     print("="*100)
-    print("🔧 ESTRATÉGIA: Inclusiva Híbrida (buffer 30m para logradouro e buffer)")
-    print("📍 Objetivo: Balancear precisão espacial com captura de dados")
-    print("🔄 Processo:")
+    print("ESTRATEGIA: Inclusiva Hibrida (buffer 30m para logradouro e buffer)")
+    print("Objetivo: Balancear precisao espacial com captura de dados")
+    print("Processo:")
     print("   1. Tentar filtrar por logradouro (quando disponível)")
     print("   2. Validar espacialmente com regras específicas por faixa:")
     print("      • Minhocão: Apenas logradouro (sem validação espacial)")
@@ -1215,6 +1223,12 @@ def main():
         print("     - LOGRADOURO_HIBRIDO: Outras faixas (30m)")
         print("     - BUFFER_HIBRIDO: Buffer (10m)")
         print("     - NEUTRO: Faixas com 0 acidentes (para análise como neutras)")
+        print("   • REGISTROS NEUTROS:")
+        print("     - id_sinistro: 'NEUTRO_REGISTRO' (identificador especial)")
+        print("     - data_acidente: 'N/A' (não aplicável)")
+        print("     - latitude/longitude: 'N/A' (não aplicável)")
+        print("     - Todas as vítimas: 0 (representa ausência de acidentes)")
+        print("     - Sempre incluídos para análise completa de todas as faixas")
         print("   • EXCEÇÕES IMPLEMENTADAS:")
         print("     - Minhocão: Sem validação espacial (apenas logradouro)")
         print("     - Minhocão: Exclusão de coordenadas específicas (lat/lon exatas)")

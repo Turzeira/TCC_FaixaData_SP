@@ -108,9 +108,6 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
             if row.geometry and row.geometry.geom_type == 'LineString':
                 coords = [[lat, lon] for lon, lat in row.geometry.coords]
 
-                # Verificar se é uma faixa administrativa
-                is_admin = 'Fonte' in row and row['Fonte'] == 'Admin'
-
                 total_extension = aggregated_existing.loc[
                     aggregated_existing["Principal Base"] == row["Principal Base"],
                     "Extensão (KM)"
@@ -123,8 +120,8 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
                     f"Data de implementação: {row.get('Data de Implementação', 'Desconhecida')}"
                 )
 
-                # Escolher a cor baseada na fonte da faixa
-                color = '#4169E1' if is_admin else 'blue'  # Azul royal para faixas administrativas
+                # Cor padrão para todas as faixas
+                color = 'blue'
 
                 folium.PolyLine(
                     coords,

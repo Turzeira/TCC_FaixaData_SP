@@ -149,3 +149,4 @@ display_sinistros_summary(gdf_sinistros, "30m")
 
 **Desenvolvido para o projeto FaixaData - Sistema de Análise de Faixas Azuis de São Paulo**
 
+

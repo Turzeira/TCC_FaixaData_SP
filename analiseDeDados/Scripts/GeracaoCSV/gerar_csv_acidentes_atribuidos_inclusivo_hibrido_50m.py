@@ -964,6 +964,43 @@ class GeradorCSVAcidentesAtribuidosInclusivoHibrido:
         
         return lista_acidentes
     
+    def _adicionar_faixa_sem_acidentes(self, lista_acidentes_atribuidos, nome_principal, data_implementacao_media, periodos):
+        """Adiciona registros neutros para uma faixa que não teve acidentes em nenhum período"""
+        print(f"      📝 Adicionando registros neutros para {nome_principal} (0 acidentes em ambos os períodos)")
+        
+        # Adicionar registro neutro para ANTES
+        self._adicionar_registro_neutro(lista_acidentes_atribuidos, nome_principal, "ANTES", data_implementacao_media, periodos)
+        
+        # Adicionar registro neutro para DEPOIS
+        self._adicionar_registro_neutro(lista_acidentes_atribuidos, nome_principal, "DEPOIS", data_implementacao_media, periodos)
+    
+    def _adicionar_registro_neutro(self, lista_acidentes_atribuidos, nome_principal, periodo_relativo, data_implementacao_media, periodos):
+        """Adiciona um registro neutro (0 acidentes) para uma faixa em um período específico"""
+        registro_neutro = {
+            'id_sinistro': 'NEUTRO_REGISTRO',  # Identificador especial para registros neutros
+            'nome_faixa_azul': nome_principal,
+            'periodo_relativo': periodo_relativo,
+            'data_acidente': 'N/A',  # Identificador especial para registros neutros
+            'data_implementacao_faixa': data_implementacao_media.strftime('%d/%m/%Y'),
+            'tipo_analise_periodo': periodos['tipo_analise'],
+            'periodo_antes_dias': periodos['periodo_antes'],
+            'periodo_depois_dias': periodos['periodo_depois'],
+            'latitude': 'N/A',  # Identificador especial para registros neutros
+            'longitude': 'N/A',  # Identificador especial para registros neutros
+            'raio_atribuicao_metros': 'N/A',  # Não aplicável para registros neutros
+            'metodo_atribuicao': 'NEUTRO',  # Método especial para registros neutros
+            'tipo_vitima': 'N/A',  # Identificador especial para registros neutros
+            'vitimas_fatais': 0,
+            'vitimas_graves': 0,
+            'vitimas_leves': 0,
+            'vitimas_nao_disponivel': 0,
+            'logradouro': 'N/A',  # Identificador especial para registros neutros
+            'municipio': 'N/A',  # Identificador especial para registros neutros
+            'dias_da_implementacao': 'N/A'  # Identificador especial para registros neutros
+        }
+        
+        lista_acidentes_atribuidos.append(registro_neutro)
+    
     def gerar_csv_acidentes_atribuidos(self, arquivo_saida="acidentes_atribuidos_faixas_azuis_inclusivo_hibrido_50m.csv"):
         """Gera CSV com todos os acidentes atribuidos a cada faixa azul - VERSÃO INCLUSIVA HÍBRIDA"""
         print("\n🔍 Gerando CSV com acidentes atribuidos as faixas azuis (VERSÃO INCLUSIVA HÍBRIDA)...")
@@ -988,6 +1025,7 @@ class GeradorCSVAcidentesAtribuidosInclusivoHibrido:
         print("      • Avenida Jacu Pêssego: Exclusão de IDs específicos (localizados muito longe das faixas)")
         
         lista_acidentes_atribuidos = []
+        faixas_processadas = []  # Para rastrear quais faixas foram processadas
         
         # Agrupar faixas por Principal
         grupos_principal = self.df_faixas.groupby('Principal')
@@ -1024,6 +1062,9 @@ class GeradorCSVAcidentesAtribuidosInclusivoHibrido:
             
             if not geometrias_logradouro or not geometrias_buffer or not geometrias_corredor:
                 print(f"      ⚠️ Nenhuma geometria válida para {nome_principal}")
+                # Mesmo sem geometria válida, vamos incluir a faixa com 0 acidentes
+                self._adicionar_faixa_sem_acidentes(lista_acidentes_atribuidos, nome_principal, data_implementacao_media, periodos)
+                faixas_processadas.append(nome_principal)
                 continue
             
             # Unir geometrias com buffers diferentes
@@ -1054,6 +1095,21 @@ class GeradorCSVAcidentesAtribuidosInclusivoHibrido:
                 "DEPOIS", data_implementacao_media, periodos
             )
             lista_acidentes_atribuidos.extend(acidentes_depois)
+            
+            # Verificar se a faixa teve acidentes em ambos os períodos
+            tem_acidentes_antes = len(acidentes_antes) > 0
+            tem_acidentes_depois = len(acidentes_depois) > 0
+            
+            # Se não teve acidentes em algum período, adicionar registro neutro
+            if not tem_acidentes_antes:
+                print(f"      📝 Adicionando registro neutro ANTES para {nome_principal} (0 acidentes)")
+                self._adicionar_registro_neutro(lista_acidentes_atribuidos, nome_principal, "ANTES", data_implementacao_media, periodos)
+            
+            if not tem_acidentes_depois:
+                print(f"      📝 Adicionando registro neutro DEPOIS para {nome_principal} (0 acidentes)")
+                self._adicionar_registro_neutro(lista_acidentes_atribuidos, nome_principal, "DEPOIS", data_implementacao_media, periodos)
+            
+            faixas_processadas.append(nome_principal)
         
         # Criar DataFrame final
         df_acidentes_atribuidos = pd.DataFrame(lista_acidentes_atribuidos)

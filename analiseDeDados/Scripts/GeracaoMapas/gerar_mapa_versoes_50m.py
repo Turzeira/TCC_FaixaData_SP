@@ -23,11 +23,17 @@ class GeradorMapaComparativoVersoes:
     
     def __init__(self):
         """Inicializa o gerador de mapa comparativo"""
-        self.base_dir = "analiseDeDados/AcidentesFaixaAzul"
-        self.shapefile_dir = f"{self.base_dir}/ShapeFile-Faixas_Azuis"
+        import os
+        # Obter o diretório do script atual
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        # Navegar para o diretório raiz do projeto
+        project_root = os.path.join(script_dir, "..", "..", "..")
+        
+        self.base_dir = os.path.join(project_root, "analiseDeDados", "AcidentesFaixaAzul")
+        self.shapefile_dir = os.path.join(self.base_dir, "ShapeFile-Faixas_Azuis")
         
         # Arquivo CSV da versão anterior
-        self.csv_anterior = "../GeracaoCSV/acidentes_atribuidos_faixas_azuis_inclusivo_hibrido_10m.csv"
+        self.csv_anterior = os.path.join(project_root, "analiseDeDados", "Scripts", "GeracaoCSV", "acidentes_atribuidos_faixas_azuis_inclusivo_hibrido_50m.csv")
         
         # Dados carregados
         self.df_anterior = None
@@ -114,7 +120,12 @@ class GeradorMapaComparativoVersoes:
             'faixas': faixas_anterior
         }
     
-    def gerar_mapa_comparativo(self, arquivo_saida="mapa_versao_10m.html"):
+    def gerar_mapa_comparativo(self, arquivo_saida="mapa_versao_50m.html"):
+        import os
+        # Usar caminho absoluto para o arquivo de saída
+        if not os.path.isabs(arquivo_saida):
+            script_dir = os.path.dirname(os.path.abspath(__file__))
+            arquivo_saida = os.path.join(script_dir, arquivo_saida)
         """Gera mapa da versão anterior"""
         print("\n🗺️ Gerando mapa da versão anterior...")
         
@@ -148,7 +159,15 @@ class GeradorMapaComparativoVersoes:
         self._adicionar_informacoes_estatisticas(mapa, stats)
         
         # Salvar mapa
+        print(f"💾 Salvando mapa em: {arquivo_saida}")
         mapa.save(arquivo_saida)
+        
+        # Verificar se o arquivo foi criado
+        import os
+        if os.path.exists(arquivo_saida):
+            print(f"✅ Arquivo criado com sucesso: {arquivo_saida}")
+        else:
+            print(f"❌ Erro: Arquivo não foi criado em: {arquivo_saida}")
         
         print(f"\n✅ Mapa da versão anterior gerado com sucesso!")
         print(f"   📁 Arquivo: {arquivo_saida}")
@@ -279,7 +298,7 @@ class GeradorMapaComparativoVersoes:
                     font-size: 12px; 
                     z-index: 1000;
                     box-shadow: 0 0 10px rgba(0,0,0,0.3);">
-            <h4 style="margin: 0 0 10px 0; color: #333;">📊 Buffer 10m</h4>
+            <h4 style="margin: 0 0 10px 0; color: #333;">📊 Buffer 50m</h4>
             <p style="margin: 5px 0;"><strong>Total:</strong> {stats['total_anterior']} acidentes</p>
             <hr style="margin: 10px 0;">
             <p style="margin: 5px 0; font-size: 10px; color: #666;">

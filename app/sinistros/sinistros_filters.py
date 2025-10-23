@@ -113,11 +113,13 @@ def setup_sinistros_filters(sinistros_data, faixas_existentes):
     
     # Filtro por faixas (baseado nas faixas existentes)
     st.markdown("**🛣️ Faixas Azuis**")
-    faixas_disponiveis = sorted(gdf_sinistros['nome_faixa_azul'].unique())
     
-    # Restringir às faixas existentes se disponível
+    # Usar todas as faixas existentes, não apenas as que têm sinistros
     if not faixas_existentes.empty:
-        faixas_disponiveis = [f for f in faixas_disponiveis if f in faixas_existentes['Principal Base'].values]
+        faixas_disponiveis = sorted(faixas_existentes['Principal Base'].unique())
+    else:
+        # Fallback: usar faixas dos sinistros se não houver faixas existentes
+        faixas_disponiveis = sorted(gdf_sinistros['nome_faixa_azul'].unique())
     
     reset_counter = st.session_state.get("filtros_reset_counter", 0)
     
@@ -247,7 +249,7 @@ def setup_sinistros_filters(sinistros_data, faixas_existentes):
 
 
     # Layout com espaçamento igual entre os botões
-    col_a, spacer1, col_b, spacer2, col_c = st.columns([1, 0.3, 1, 0.3, 1])
+    col_a, spacer1, col_b, spacer2, col_c, spacer3, col_d = st.columns([1, 0.2, 1, 0.2, 1, 0.2, 1])
     
     with col_a:
         if st.button("🔄 Reset Filtros", key="reset_filtros_sinistros_btn", width='stretch'):
@@ -270,6 +272,30 @@ def setup_sinistros_filters(sinistros_data, faixas_existentes):
                 if st.button("🙈 Mostrar Sinistros", key="toggle_sinistros_btn", width='stretch'):
                     st.session_state["mostrar_sinistros"] = True
                     st.rerun()
+    
+    with col_d:
+        # Usar st.components.v1.html para abrir o mapa em nova aba
+        import streamlit.components.v1 as components
+        import os
+        
+        # Verificar se o arquivo existe no caminho correto
+        mapa_path = "analiseDeDados/Scripts/GeracaoMapas/mapa_sinistros_funcional.html"
+        if os.path.exists(mapa_path):
+            # Ler o conteúdo do arquivo HTML
+            with open(mapa_path, 'rb') as f:
+                html_data = f.read()
+            
+            # Botão para download do mapa
+            st.download_button(
+                label="🗺️ Download Mapa com Todos os Sinistros",
+                data=html_data,
+                file_name="mapa_sinistros_funcional.html",
+                mime="text/html",
+                use_container_width=True,
+                help="Clique para baixar o mapa interativo com todos os sinistros"
+            )
+        else:
+            st.error(f"Arquivo não encontrado no caminho: {mapa_path}")
     
     st.markdown("")  # Espaçamento adicional
 

@@ -150,12 +150,13 @@ def calculate_tipo_vitima_stats(gdf_sinistros: gpd.GeoDataFrame) -> Dict[str, An
     }
 
 
-def calculate_faixas_comparison_stats(gdf_sinistros: gpd.GeoDataFrame) -> Dict[str, Any]:
+def calculate_faixas_comparison_stats(gdf_sinistros: gpd.GeoDataFrame, gdf_faixas_existentes: gpd.GeoDataFrame = None) -> Dict[str, Any]:
     """
     Calcula estatísticas de comparação por faixa azul.
     
     Args:
         gdf_sinistros: GeoDataFrame com dados de sinistros
+        gdf_faixas_existentes: GeoDataFrame com todas as faixas existentes (opcional)
         
     Returns:
         Dict com estatísticas de comparação por faixa
@@ -169,11 +170,22 @@ def calculate_faixas_comparison_stats(gdf_sinistros: gpd.GeoDataFrame) -> Dict[s
             'maior_reducao': 0
         }
     
-    # Agrupar por faixa e período
+    # Agrupar por faixa e período - contar acidentes por faixa
     comparison_data = gdf_sinistros.groupby(['nome_faixa_azul', 'periodo_relativo']).size().reset_index(name='quantidade')
     
     # Pivotar para ter antes e depois como colunas
     pivot_data = comparison_data.pivot(index='nome_faixa_azul', columns='periodo_relativo', values='quantidade').fillna(0)
+    
+    # Se temos faixas existentes, incluir todas as faixas, mesmo as sem sinistros
+    if gdf_faixas_existentes is not None and not gdf_faixas_existentes.empty:
+        todas_faixas = set(gdf_faixas_existentes['Principal Base'].unique())
+        faixas_com_sinistros = set(pivot_data.index)
+        faixas_sem_sinistros = todas_faixas - faixas_com_sinistros
+        
+        # Adicionar faixas sem sinistros (0 antes, 0 depois)
+        for faixa in faixas_sem_sinistros:
+            pivot_data.loc[faixa, 'ANTES'] = 0
+            pivot_data.loc[faixa, 'DEPOIS'] = 0
     
     if 'ANTES' not in pivot_data.columns:
         pivot_data['ANTES'] = 0
@@ -186,14 +198,13 @@ def calculate_faixas_comparison_stats(gdf_sinistros: gpd.GeoDataFrame) -> Dict[s
         Calcula a variação percentual com tratamento de casos especiais.
         
         Casos especiais:
-        - Se antes = 0 e depois > 0: aumento baseado no valor absoluto
+        - Se antes = 0 e depois > 0: aumento de 100% (apareceu um novo acidente)
         - Se antes > 0 e depois = 0: redução de 100%
         - Se antes = 0 e depois = 0: variação de 0%
         """
         if antes == 0 and depois > 0:
-            # Quando não havia sinistros antes, o aumento é baseado no valor absoluto
-            # Exemplo: antes=0, depois=2 → aumento de 200% (dobrou)
-            return depois * 100.0
+            # Quando não havia sinistros antes e apareceu pelo menos um, é um aumento
+            return 100.0
         elif antes > 0 and depois == 0:
             return -100.0  # Redução de 100% quando não há mais sinistros
         elif antes == 0 and depois == 0:
@@ -206,9 +217,10 @@ def calculate_faixas_comparison_stats(gdf_sinistros: gpd.GeoDataFrame) -> Dict[s
     )
     
     # Calcular estatísticas agregadas
-    faixas_com_reducao = len(pivot_data[pivot_data['reducao_percentual'] > 0])
-    reducao_media = pivot_data['reducao_percentual'].mean()
-    maior_reducao = pivot_data['reducao_percentual'].max()
+    # Valores negativos indicam redução, valores positivos indicam aumento
+    faixas_com_reducao = len(pivot_data[pivot_data['reducao_percentual'] < 0])
+    reducao_media = pivot_data[pivot_data['reducao_percentual'] < 0]['reducao_percentual'].mean() if len(pivot_data[pivot_data['reducao_percentual'] < 0]) > 0 else 0
+    maior_reducao = pivot_data[pivot_data['reducao_percentual'] < 0]['reducao_percentual'].min() if len(pivot_data[pivot_data['reducao_percentual'] < 0]) > 0 else 0
     
     return {
         'comparacao_por_faixa': pivot_data.to_dict('index'),
@@ -253,12 +265,13 @@ def calculate_temporal_stats(gdf_sinistros: gpd.GeoDataFrame) -> Dict[str, Any]:
     }
 
 
-def calculate_effectiveness_metrics(gdf_sinistros: gpd.GeoDataFrame) -> Dict[str, Any]:
+def calculate_effectiveness_metrics(gdf_sinistros: gpd.GeoDataFrame, gdf_faixas_existentes: gpd.GeoDataFrame = None) -> Dict[str, Any]:
     """
     Calcula métricas de efetividade das faixas azuis.
     
     Args:
         gdf_sinistros: GeoDataFrame com dados de sinistros
+        gdf_faixas_existentes: GeoDataFrame com todas as faixas existentes (opcional)
         
     Returns:
         Dict com métricas de efetividade
@@ -275,7 +288,7 @@ def calculate_effectiveness_metrics(gdf_sinistros: gpd.GeoDataFrame) -> Dict[str
     period_stats = calculate_period_comparison(gdf_sinistros)
     
     # Calcular comparação por faixa
-    faixas_stats = calculate_faixas_comparison_stats(gdf_sinistros)
+    faixas_stats = calculate_faixas_comparison_stats(gdf_sinistros, gdf_faixas_existentes)
     
     # Taxa de redução geral
     taxa_reducao_geral = period_stats['percentual_variacao']

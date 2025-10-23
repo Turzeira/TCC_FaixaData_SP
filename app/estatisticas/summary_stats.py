@@ -209,13 +209,14 @@ def display_combined_summary(gdf_sinistros_filtrados: gpd.GeoDataFrame, gdf_exis
             )
 
 
-def display_detailed_analytics(gdf_sinistros_filtrados: gpd.GeoDataFrame, raio_selecionado: str):
+def display_detailed_analytics(gdf_sinistros_filtrados: gpd.GeoDataFrame, raio_selecionado: str, gdf_faixas_existentes: gpd.GeoDataFrame = None):
     """
     Exibe análises detalhadas dos sinistros.
     
     Args:
         gdf_sinistros_filtrados: GeoDataFrame com sinistros filtrados
         raio_selecionado: Raio de atribuição selecionado
+        gdf_faixas_existentes: GeoDataFrame com todas as faixas existentes (opcional)
     """
     if gdf_sinistros_filtrados.empty:
         st.info("Não há dados de sinistros para análise detalhada.")
@@ -226,7 +227,7 @@ def display_detailed_analytics(gdf_sinistros_filtrados: gpd.GeoDataFrame, raio_s
     # Calcular todas as estatísticas
     gravidade_stats = calculate_gravidade_stats(gdf_sinistros_filtrados)
     tipo_vitima_stats = calculate_tipo_vitima_stats(gdf_sinistros_filtrados)
-    faixas_comparison = calculate_faixas_comparison_stats(gdf_sinistros_filtrados)
+    faixas_comparison = calculate_faixas_comparison_stats(gdf_sinistros_filtrados, gdf_faixas_existentes)
     temporal_stats = calculate_temporal_stats(gdf_sinistros_filtrados)
     
     # Tabs para organizar as análises

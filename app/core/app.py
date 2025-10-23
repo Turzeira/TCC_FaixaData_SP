@@ -71,14 +71,6 @@ st.markdown("""
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))  # Subir 3 níveis: app/core -> app -> raiz
 GEODATA_DIR = os.path.join(BASE_DIR, 'geodata')
 
-def carregar_faixas_admin():
-    """Carrega as faixas adicionadas pelo administrador"""
-    arquivo_faixas = os.path.join(GEODATA_DIR, 'faixas_adicionadas_admin.geojson')
-    if os.path.exists(arquivo_faixas):
-        gdf = gpd.read_file(arquivo_faixas)
-        gdf['Fonte'] = 'Admin'  # Marcar como faixa administrativa
-        return gdf
-    return None
 
 # --- 4. Função Principal da Aplicação ---
 
@@ -92,9 +84,6 @@ def main():
         if st.button("🏠 Página Principal"):
             st.session_state.sidebar_state = "collapsed"
             st.switch_page("app.py")
-        if st.button("🔒 Área do Administrador"):
-            st.session_state.sidebar_state = "collapsed"
-            st.switch_page("pages/admin.py")
         
         # Informações sobre cache e performance
         st.markdown("---")
@@ -145,10 +134,6 @@ def main():
     gdf_existing = preprocess_existing_data(gdf_existing)
     gdf_future = preprocess_future_data(gdf_future)
 
-    # Carregar faixas administrativas
-    gdf_admin = carregar_faixas_admin()
-    if gdf_admin is not None:
-        gdf_existing = pd.concat([gdf_existing, gdf_admin], ignore_index=True)
 
     aggregated_existing, aggregated_future = aggregate_extensions(gdf_existing, gdf_future)
 
@@ -318,14 +303,18 @@ def main():
     
     # Botões de controle das estatísticas
     col_stats1, col_stats2 = st.columns(2)
+    
     with col_stats1:
-        if st.button("📊 Exibir Análise", key="exibir_analise_sinistros_btn"):
-            st.session_state["mostrar_analise_sinistros"] = True
-            st.rerun()
+        if not st.session_state.get("mostrar_analise_sinistros", False):
+            if st.button("📊 Exibir Análise", key="exibir_analise_sinistros_btn"):
+                st.session_state["mostrar_analise_sinistros"] = True
+                st.rerun()
+    
     with col_stats2:
-        if st.button("❌ Fechar Análise", key="fechar_analise_sinistros_btn"):
-            st.session_state["mostrar_analise_sinistros"] = False
-            st.rerun()
+        if st.session_state.get("mostrar_analise_sinistros", False):
+            if st.button("❌ Fechar Análise", key="fechar_analise_sinistros_btn"):
+                st.session_state["mostrar_analise_sinistros"] = False
+                st.rerun()
 
     # Seção do mapa - agora com dados de sinistros já processados
     with col_mapa:
@@ -339,7 +328,7 @@ def main():
     # NOVO LAYOUT: Terceira linha - Estatísticas (se habilitada)
     if st.session_state.get("mostrar_analise_sinistros", False) and not gdf_sinistros_filtrados.empty:
         st.markdown("---")
-        display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado)
+        display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado, gdf_existing)
 
 
 if __name__ == "__main__":
