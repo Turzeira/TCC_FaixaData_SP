@@ -6,13 +6,17 @@ import geopandas as gpd  # Importar geopandas para manipulação de geometria
 
 
 
-def create_minimalist_legend(total_sinistros, sinistros_antes, sinistros_depois):
+def create_minimalist_legend(total_sinistros, sinistros_antes, sinistros_depois, raio_atribuicao=None):
     """
     Cria uma legenda minimalista e elegante para o mapa.
+    
+    Args:
+        total_sinistros: Total de sinistros exibidos
+        sinistros_antes: Quantidade de sinistros antes da implementação
+        sinistros_depois: Quantidade de sinistros depois da implementação
+        raio_atribuicao: Raio de atribuição selecionado (ex: '10m', '30m', '50m')
     """
     with st.container():
-        st.markdown("#### Legenda")
-        
         # Container para organizar a legenda
         col1, col2 = st.columns([1, 1])
         
@@ -46,6 +50,10 @@ def create_minimalist_legend(total_sinistros, sinistros_antes, sinistros_depois)
             st.markdown(f"**📈 Antes:** {sinistros_antes} ({perc_antes:.0f}%) | **📉 Depois:** {sinistros_depois} ({perc_depois:.0f}%) | **Diferença:** {sinal_diferenca}{diferenca} ({sinal_perc}{perc_diferenca:.0f}%)")
         else:
             st.markdown(f"**📈 Antes:** {sinistros_antes} | **📉 Depois:** {sinistros_depois}")
+        
+        # Exibir raio de atribuição se disponível (depois das estatísticas)
+        if raio_atribuicao:
+            st.markdown(f"**📏 Raio de Atribuição:** {raio_atribuicao}")
 
 
 def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_future_checkbox, aggregated_existing,
@@ -90,7 +98,7 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
         keyboard=True,
         min_zoom=8,
         max_zoom=18,
-        tiles='OpenStreetMap',  # Usar tiles mais leves
+        tiles='CartoDB positron',  # Base OSM em tom cinza
         control_scale=True,
         # Configurações para evitar reruns
         zoom_control_position='bottomright',

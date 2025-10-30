@@ -11,6 +11,70 @@ import os
 import uuid
 import numpy as np
 
+
+# --- Funções utilitárias com cache para reduzir recomputações ---
+def _build_simple_key(df: pd.DataFrame | None, cols: list[str] | None = None) -> tuple:
+    if df is None or len(getattr(df, 'index', [])) == 0:
+        return (0,)
+    parts: list = [len(df)]
+    if cols:
+        for c in cols:
+            if c in df.columns:
+                try:
+                    parts.append(int(df[c].nunique(dropna=True)))
+                except Exception:
+                    parts.append(None)
+            else:
+                parts.append(None)
+    return tuple(parts)
+@st.cache_data(show_spinner=False)
+def _compute_gravidade_counts(_df: pd.DataFrame, key: tuple | None = None) -> pd.Series:
+    df = _df
+    if df is None or df.empty or 'gravidade' not in df.columns:
+        return pd.Series(dtype=int)
+    return df['gravidade'].value_counts()
+
+
+@st.cache_data(show_spinner=False)
+def _compute_tipo_vitima_counts(_df: pd.DataFrame, key: tuple | None = None) -> pd.Series:
+    df = _df
+    if df is None or df.empty or 'tipo_vitima' not in df.columns:
+        return pd.Series(dtype=int)
+    return df['tipo_vitima'].value_counts()
+
+
+@st.cache_data(show_spinner=False)
+def _compute_comparison_pivot(_df: pd.DataFrame, _faixas_existentes: pd.DataFrame | None, key: tuple | None = None) -> pd.DataFrame:
+    df = _df
+    faixas_existentes = _faixas_existentes
+    if df is None or df.empty:
+        return pd.DataFrame()
+    grouped = df.groupby(['nome_faixa_azul', 'periodo_relativo'], observed=False).size().reset_index(name='quantidade')
+    pivot = grouped.pivot(index='nome_faixa_azul', columns='periodo_relativo', values='quantidade').fillna(0)
+    if faixas_existentes is not None and not faixas_existentes.empty and 'Principal Base' in faixas_existentes.columns:
+        todas_faixas = set(faixas_existentes['Principal Base'].unique())
+        faltantes = todas_faixas - set(pivot.index)
+        for faixa in faltantes:
+            pivot.loc[faixa, 'ANTES'] = 0
+            pivot.loc[faixa, 'DEPOIS'] = 0
+    if 'ANTES' not in pivot.columns:
+        pivot['ANTES'] = 0
+    if 'DEPOIS' not in pivot.columns:
+        pivot['DEPOIS'] = 0
+    return pivot
+
+
+@st.cache_data(show_spinner=False)
+def _compute_heatmap_pivot(_df: pd.DataFrame, key: tuple | None = None) -> pd.DataFrame:
+    df = _df
+    if df is None or df.empty or 'data_acidente' not in df.columns:
+        return pd.DataFrame()
+    tmp = df.copy()
+    tmp['ano_mes'] = tmp['data_acidente'].dt.to_period('M')
+    heatmap_data = tmp.groupby(['nome_faixa_azul', 'ano_mes'], observed=False).size().reset_index(name='quantidade')
+    heatmap_data['ano_mes'] = heatmap_data['ano_mes'].astype(str)
+    return heatmap_data.pivot(index='nome_faixa_azul', columns='ano_mes', values='quantidade').fillna(0)
+
 def create_sinistros_timeline_chart(gdf_sinistros):
     """
     Cria um gráfico de linha temporal dos sinistros.
@@ -21,7 +85,7 @@ def create_sinistros_timeline_chart(gdf_sinistros):
     
     # Agrupar por mês e período relativo
     gdf_sinistros['ano_mes'] = gdf_sinistros['data_acidente'].dt.to_period('M')
-    timeline_data = gdf_sinistros.groupby(['ano_mes', 'periodo_relativo']).size().reset_index(name='quantidade')
+    timeline_data = gdf_sinistros.groupby(['ano_mes', 'periodo_relativo'], observed=False).size().reset_index(name='quantidade')
     timeline_data['ano_mes'] = timeline_data['ano_mes'].astype(str)
     
     # Criar o gráfico
@@ -52,8 +116,8 @@ def create_sinistros_gravidade_chart(gdf_sinistros):
         st.info("Não há dados suficientes para criar o gráfico de gravidade.")
         return
     
-    # Contar por gravidade
-    gravidade_counts = gdf_sinistros['gravidade'].value_counts()
+    # Contar por gravidade (com cache)
+    gravidade_counts = _compute_gravidade_counts(gdf_sinistros, key=_build_simple_key(gdf_sinistros, ['gravidade']))
     
     # Criar o gráfico de pizza
     fig = px.pie(
@@ -75,8 +139,8 @@ def create_sinistros_tipo_vitima_chart(gdf_sinistros):
         st.info("Não há dados suficientes para criar o gráfico de tipo de vítima.")
         return
     
-    # Contar por tipo de vítima
-    tipo_vitima_counts = gdf_sinistros['tipo_vitima'].value_counts()
+    # Contar por tipo de vítima (com cache)
+    tipo_vitima_counts = _compute_tipo_vitima_counts(gdf_sinistros, key=_build_simple_key(gdf_sinistros, ['tipo_vitima']))
     
     # Criar o gráfico de barras
     fig = px.bar(
@@ -105,27 +169,10 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros, gdf_faixas_existente
         st.info("Não há dados suficientes para criar o gráfico de comparação.")
         return
     
-    # Agrupar por faixa e período
-    comparison_data = gdf_sinistros.groupby(['nome_faixa_azul', 'periodo_relativo']).size().reset_index(name='quantidade')
-    
-    # Pivotar para ter antes e depois como colunas
-    pivot_data = comparison_data.pivot(index='nome_faixa_azul', columns='periodo_relativo', values='quantidade').fillna(0)
-    
-    # Se temos faixas existentes, incluir todas as faixas, mesmo as sem sinistros
-    if gdf_faixas_existentes is not None and not gdf_faixas_existentes.empty:
-        todas_faixas = set(gdf_faixas_existentes['Principal Base'].unique())
-        faixas_com_sinistros = set(pivot_data.index)
-        faixas_sem_sinistros = todas_faixas - faixas_com_sinistros
-        
-        # Adicionar faixas sem sinistros (0 antes, 0 depois)
-        for faixa in faixas_sem_sinistros:
-            pivot_data.loc[faixa, 'ANTES'] = 0
-            pivot_data.loc[faixa, 'DEPOIS'] = 0
-    
-    if 'ANTES' not in pivot_data.columns:
-        pivot_data['ANTES'] = 0
-    if 'DEPOIS' not in pivot_data.columns:
-        pivot_data['DEPOIS'] = 0
+    # Pivot com cache
+    comp_key = _build_simple_key(gdf_sinistros, ['nome_faixa_azul', 'periodo_relativo'])
+    faixas_key = _build_simple_key(gdf_faixas_existentes if gdf_faixas_existentes is not None else pd.DataFrame(), ['Principal Base'])
+    pivot_data = _compute_comparison_pivot(gdf_sinistros, gdf_faixas_existentes, key=(comp_key, faixas_key))
     
     # Calcular redução percentual com tratamento de casos especiais
     def calculate_percentage_change(antes, depois):
@@ -241,12 +288,11 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros, gdf_faixas_existente
         with col3:
             st.metric("Faixas Neutras", f"{faixas_neutras} ({perc_neutras:.0f}%)")
         
-        # Mapa comparativo
+        # Mapa comparativo (sempre visível, sem botões)
         st.markdown("---")
         st.subheader("🗺️ Mapa Comparativo de Faixas")
         st.markdown("Visualize a distribuição espacial dos sinistros antes e depois da implementação das faixas azuis.")
-        
-        # Verificar se temos dados suficientes para o mapa
+
         if not gdf_sinistros.empty:
             create_comparative_map(gdf_sinistros, gdf_faixas_existentes, raio_selecionado)
         else:
@@ -264,13 +310,13 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros, gdf_faixas_existente
         
         with col1:
             if not st.session_state.show_detailed_analysis:
-                if st.button("🔍 Exibir + Análises dessa Seção", type="secondary"):
+                if st.button("🔍 Exibir + Análises dessa Seção", type="secondary", key="exibir_analises_detalhadas"):
                     st.session_state.show_detailed_analysis = True
                     st.rerun()
         
         with col2:
             if st.session_state.show_detailed_analysis:
-                if st.button("❌ Fechar Análises Detalhadas", type="secondary"):
+                if st.button("❌ Fechar Análises Detalhadas", type="secondary", key="fechar_analises_detalhadas"):
                     st.session_state.show_detailed_analysis = False
                     st.rerun()
         
@@ -472,13 +518,9 @@ def create_sinistros_heatmap(gdf_sinistros):
         st.info("Não há dados suficientes para criar o mapa de calor.")
         return
     
-    # Preparar dados para o mapa de calor
-    gdf_sinistros['ano_mes'] = gdf_sinistros['data_acidente'].dt.to_period('M')
-    heatmap_data = gdf_sinistros.groupby(['nome_faixa_azul', 'ano_mes']).size().reset_index(name='quantidade')
-    heatmap_data['ano_mes'] = heatmap_data['ano_mes'].astype(str)
-    
-    # Pivotar os dados
-    pivot_heatmap = heatmap_data.pivot(index='nome_faixa_azul', columns='ano_mes', values='quantidade').fillna(0)
+    # Preparar dados para o mapa de calor (com cache)
+    heatmap_key = _build_simple_key(gdf_sinistros, ['nome_faixa_azul'])
+    pivot_heatmap = _compute_heatmap_pivot(gdf_sinistros, key=heatmap_key)
     
     # Criar o mapa de calor
     fig = px.imshow(
@@ -527,7 +569,7 @@ def create_sinistros_geographic_map(gdf_sinistros):
     )
     
     fig.update_layout(
-        mapbox_style="open-street-map",  # Estilo que não requer token
+        mapbox_style="carto-positron",  # Base OSM em tom cinza
         height=600,
         showlegend=True,
         mapbox=dict(
@@ -604,13 +646,13 @@ def display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado, gdf_f
     
     with col1:
         if not st.session_state.show_extra_stats:
-            if st.button("📊 Exibir", type="secondary"):
+            if st.button("📊 Exibir", type="secondary", key="exibir_estatisticas_extras"):
                 st.session_state.show_extra_stats = True
                 st.rerun()
     
     with col2:
         if st.session_state.show_extra_stats:
-            if st.button("❌ Fechar", type="secondary"):
+            if st.button("❌ Fechar", type="secondary", key="fechar_estatisticas_extras"):
                 st.session_state.show_extra_stats = False
                 st.rerun()
     
@@ -647,13 +689,13 @@ def display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado, gdf_f
     
     with col1:
         if not st.session_state.show_analise_ampla:
-            if st.button("📈 Exibir", type="secondary"):
+            if st.button("📈 Exibir", type="secondary", key="exibir_analise_ampla"):
                 st.session_state.show_analise_ampla = True
                 st.rerun()
     
     with col2:
         if st.session_state.show_analise_ampla:
-            if st.button("❌ Fechar", type="secondary"):
+            if st.button("❌ Fechar", type="secondary", key="fechar_analise_ampla"):
                 st.session_state.show_analise_ampla = False
                 st.rerun()
     
@@ -1095,7 +1137,7 @@ def create_comparative_map(gdf_sinistros, gdf_faixas_existentes, raio_selecionad
         mapa = folium.Map(
             location=[lat_center, lon_center],
             zoom_start=11,
-            tiles='OpenStreetMap'
+            tiles='CartoDB positron'
         )
         
         # Adicionar faixas coloridas por evolução
@@ -1123,7 +1165,7 @@ def _calculate_comparative_stats(gdf_sinistros, gdf_faixas_existentes, raio_sele
     sinistros_depois = gdf_sinistros[gdf_sinistros['periodo_relativo'] == 'DEPOIS']
     
     # Agrupar por faixa e contar sinistros ANTES
-    stats_antes = sinistros_antes.groupby('nome_faixa_azul').agg({
+    stats_antes = sinistros_antes.groupby('nome_faixa_azul', observed=False).agg({
         'id_sinistro': 'count',
         'vitimas_fatais': 'sum',
         'vitimas_graves': 'sum',
@@ -1135,7 +1177,7 @@ def _calculate_comparative_stats(gdf_sinistros, gdf_faixas_existentes, raio_sele
                           'vitimas_graves_antes', 'vitimas_leves_antes', 'vitimas_nao_disponivel_antes']
     
     # Agrupar por faixa e contar sinistros DEPOIS
-    stats_depois = sinistros_depois.groupby('nome_faixa_azul').agg({
+    stats_depois = sinistros_depois.groupby('nome_faixa_azul', observed=False).agg({
         'id_sinistro': 'count',
         'vitimas_fatais': 'sum',
         'vitimas_graves': 'sum',

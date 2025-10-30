@@ -6,12 +6,15 @@ from datetime import datetime, timedelta
 import numpy as np
 from .sinistros_cache_manager import get_cache_manager
 
-@st.cache_data(ttl=3600)  # Cache por 1 hora
+@st.cache_data(ttl=7200)  # Cache por 2 horas para melhor performance
 def load_sinistros_data():
     """
     Carrega os dados de sinistros dos arquivos CSV filtrados.
     Retorna um dicionário com os dados organizados por raio de atribuição.
     """
+    import time
+    start_time = time.time()
+    
     base_dir = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))  # Subir 3 níveis: app/sinistros -> app -> raiz
     sinistros_dir = os.path.join(base_dir, 'analiseDeDados', 'Scripts', 'GeracaoCSV')
     
@@ -22,18 +25,64 @@ def load_sinistros_data():
     }
     
     sinistros_data = {}
+    total_size_mb = 0
     
     for raio, filename in sinistros_files.items():
         filepath = os.path.join(sinistros_dir, filename)
         if os.path.exists(filepath):
-            df = pd.read_csv(filepath)
+            # Leitura robusta do CSV (sem parse automático de datas para evitar avisos)
+            df = pd.read_csv(
+                filepath,
+                low_memory=False
+            )
+
+            # Parse robusto de datas pós-leitura: aceita dd/mm/YYYY e ISO com hora
+            def _parse_mixed_date(series):
+                # 1) Tenta dd/mm/YYYY
+                s = pd.to_datetime(series, format='%d/%m/%Y', errors='coerce')
+                # 2) Preenche faltantes tentando ISO (ex.: %Y-%m-%d %H:%M:%S)
+                mask = s.isna()
+                if mask.any():
+                    s2 = pd.to_datetime(series[mask], errors='coerce')
+                    s.loc[mask] = s2
+                return s
+
+            if 'data_acidente' in df.columns:
+                df['data_acidente'] = _parse_mixed_date(df['data_acidente'])
+            if 'data_implementacao_faixa' in df.columns:
+                df['data_implementacao_faixa'] = _parse_mixed_date(df['data_implementacao_faixa'])
+
+            # Conversões seguras de tipos após leitura
+            for col in ['id_sinistro', 'vitimas_fatais', 'vitimas_graves', 'vitimas_leves', 'vitimas_nao_disponivel']:
+                if col in df.columns:
+                    df[col] = pd.to_numeric(df[col], errors='coerce')
+
+            # Categorias para colunas textuais repetitivas
+            for col in ['tipo_vitima', 'gravidade', 'periodo_relativo', 'tipo_analise_periodo', 'nome_faixa_azul']:
+                if col in df.columns:
+                    df[col] = df[col].astype('category')
+            
             # Converter coordenadas para geometria e processar
             gdf = create_geodataframe_from_sinistros(df)
             gdf = preprocess_sinistros_data(gdf)
             sinistros_data[raio] = gdf
+            
+            # Calcular tamanho dos dados
+            total_size_mb += gdf.memory_usage(deep=True).sum() / (1024 * 1024)
         else:
             st.warning(f"Arquivo não encontrado: {filename}")
             sinistros_data[raio] = gpd.GeoDataFrame()
+    
+    # Log de performance
+    processing_time = time.time() - start_time
+    try:
+        from ..core.performance_monitor import get_performance_monitor
+        monitor = get_performance_monitor()
+        monitor.log_processing_time("load_sinistros_data", processing_time)
+        monitor.log_data_loaded(total_size_mb)
+        monitor.log_memory_usage()
+    except:
+        pass  # Falha silenciosa se monitor não estiver disponível
     
     return sinistros_data
 
@@ -71,9 +120,11 @@ def create_geodataframe_from_sinistros(df):
     geometry = gpd.points_from_xy(df_clean['longitude'], df_clean['latitude'])
     gdf = gpd.GeoDataFrame(df_clean, geometry=geometry, crs='EPSG:4326')
     
-    # Converter colunas de data
-    gdf['data_acidente'] = pd.to_datetime(gdf['data_acidente'])
-    gdf['data_implementacao_faixa'] = pd.to_datetime(gdf['data_implementacao_faixa'], format='%d/%m/%Y')
+    # Converter colunas de data apenas se necessário (evita sobrescrever precisão de horário)
+    if not np.issubdtype(gdf['data_acidente'].dtype, np.datetime64):
+        gdf['data_acidente'] = pd.to_datetime(gdf['data_acidente'], errors='coerce')
+    if not np.issubdtype(gdf['data_implementacao_faixa'].dtype, np.datetime64):
+        gdf['data_implementacao_faixa'] = pd.to_datetime(gdf['data_implementacao_faixa'], errors='coerce')
     
     # Calcular dias desde a implementação
     gdf['dias_desde_implementacao'] = (gdf['data_acidente'] - gdf['data_implementacao_faixa']).dt.days

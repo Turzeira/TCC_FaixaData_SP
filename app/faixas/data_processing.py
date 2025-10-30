@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 
-@st.cache_data
+@st.cache_data(ttl=7200)  # Cache por 2 horas para melhor performance
 def load_geodataframes(geodata_path):
     """
     Carrega GeoDataFrames de arquivos .geojson no diretório especificado.
@@ -16,13 +16,45 @@ def load_geodataframes(geodata_path):
     future_files = [f for f in all_geojson_files if 'futuras' in os.path.basename(f).lower()]
     existing_files = [f for f in all_geojson_files if f not in future_files]
 
-    gdfs_existing = [gpd.read_file(f) for f in existing_files]
-    gdfs_future = [gpd.read_file(f) for f in future_files]
+    # Carregar com otimizações de performance
+    gdfs_existing = []
+    for f in existing_files:
+        gdf = gpd.read_file(f)
+        # Otimizar tipos de dados
+        gdf = optimize_geodataframe(gdf)
+        gdfs_existing.append(gdf)
+    
+    gdfs_future = []
+    for f in future_files:
+        gdf = gpd.read_file(f)
+        # Otimizar tipos de dados
+        gdf = optimize_geodataframe(gdf)
+        gdfs_future.append(gdf)
 
     gdf_existing = pd.concat(gdfs_existing, ignore_index=True) if gdfs_existing else gpd.GeoDataFrame()
     gdf_future = pd.concat(gdfs_future, ignore_index=True) if gdfs_future else gpd.GeoDataFrame()
 
     return gdf_existing, gdf_future
+
+
+def optimize_geodataframe(gdf):
+    """
+    Otimiza um GeoDataFrame para melhor performance.
+    """
+    if gdf.empty:
+        return gdf
+    
+    # Otimizar colunas de texto para categoria
+    text_columns = ['Principal', 'Data de Implementação']
+    for col in text_columns:
+        if col in gdf.columns:
+            gdf[col] = gdf[col].astype('category')
+    
+    # Otimizar colunas numéricas
+    if 'Extensão (KM)' in gdf.columns:
+        gdf['Extensão (KM)'] = pd.to_numeric(gdf['Extensão (KM)'], errors='coerce').astype('float32')
+    
+    return gdf
 
 
 def preprocess_existing_data(gdf_existing):

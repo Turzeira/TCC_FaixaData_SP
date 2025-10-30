@@ -12,8 +12,29 @@ import os
 def main():
     print("🚀 Gerando mapa de sinistros únicos...")
     
+    # Determinar o caminho do arquivo CSV
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    # O arquivo está em analiseDeDados/base_motocicleta_filtrada (5).csv
+    csv_path = os.path.join(script_dir, '../../base_motocicleta_filtrada (5).csv')
+    csv_path = os.path.normpath(csv_path)  # Normalizar o caminho
+    
+    print(f"📂 Procurando arquivo em: {csv_path}")
+    
+    if not os.path.exists(csv_path):
+        print(f"❌ Arquivo não encontrado em: {csv_path}")
+        # Tentar caminho alternativo
+        csv_path = os.path.join(script_dir, '../../../analiseDeDados/base_motocicleta_filtrada (5).csv')
+        csv_path = os.path.normpath(csv_path)
+        print(f"📂 Tentando caminho alternativo: {csv_path}")
+    
+    if not os.path.exists(csv_path):
+        print(f"❌ Arquivo não encontrado em: {csv_path}")
+        return None
+    
+    print(f"✅ Arquivo encontrado!")
+    
     # Carregar dados
-    df = pd.read_csv('../../base_motocicleta_filtrada (5).csv', sep=';', low_memory=False)
+    df = pd.read_csv(csv_path, sep=';', low_memory=False)
     print(f"📊 Total de registros: {len(df):,}")
     
     # Remover duplicatas por id_sinistro
@@ -69,10 +90,8 @@ def main():
     mapa = folium.Map(
         location=[-23.5505, -46.6333],  # Centro de São Paulo
         zoom_start=10,
-        tiles='OpenStreetMap'
+        tiles='CartoDB positron'  # Base OSM em tom cinza
     )
-    
-    # Usar apenas OpenStreetMap (já definido como padrão)
     
     # Cores por gravidade
     cores_gravidade = {
@@ -80,7 +99,7 @@ def main():
         'GRAVE': 'orange', 
         'LEVE': 'yellow',
         'ILESO': 'green',
-        'NAO DISPONIVEL': 'gray'
+        'NAO DISPONIVEL': '#654321'  # Marrom em vez de cinza
     }
     
     # Usar amostra para melhor performance
@@ -259,6 +278,26 @@ def main():
     </div>
     
     <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
+        <h5 style="margin: 0 0 10px 0; color: #2c3e50;">🎨 Legenda de Cores:</h5>
+        <div style="display: flex; align-items: center; margin: 5px 0;">
+            <span style="display: inline-block; width: 20px; height: 20px; background-color: red; border-radius: 50%; margin-right: 10px; border: 2px solid black;"></span>
+            <span style="font-size: 12px;"><strong>Vermelho:</strong> FATAL</span>
+        </div>
+        <div style="display: flex; align-items: center; margin: 5px 0;">
+            <span style="display: inline-block; width: 20px; height: 20px; background-color: orange; border-radius: 50%; margin-right: 10px; border: 2px solid black;"></span>
+            <span style="font-size: 12px;"><strong>Laranja:</strong> GRAVE</span>
+        </div>
+        <div style="display: flex; align-items: center; margin: 5px 0;">
+            <span style="display: inline-block; width: 20px; height: 20px; background-color: yellow; border-radius: 50%; margin-right: 10px; border: 2px solid black;"></span>
+            <span style="font-size: 12px;"><strong>Amarelo:</strong> LEVE</span>
+        </div>
+        <div style="display: flex; align-items: center; margin: 5px 0;">
+            <span style="display: inline-block; width: 20px; height: 20px; background-color: #654321; border-radius: 50%; margin-right: 10px; border: 2px solid black;"></span>
+            <span style="font-size: 12px;"><strong>Marrom:</strong> NÃO DISPONÍVEL</span>
+        </div>
+    </div>
+    
+    <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
         <h5 style="margin: 0 0 10px 0; color: #2c3e50;">🎛️ Como usar os filtros:</h5>
         <ul style="margin: 0; padding-left: 20px; font-size: 12px;">
             <li><strong>📅 Ano (Todos os tipos):</strong> Mostra todos os sinistros do ano</li>
@@ -276,16 +315,17 @@ def main():
     
     # Salvar mapa
     nome_arquivo = "mapa_sinistros_funcional.html"
-    print(f"\n💾 Salvando mapa como: {nome_arquivo}")
+    caminho_completo = os.path.join(script_dir, nome_arquivo)
+    print(f"\n💾 Salvando mapa como: {caminho_completo}")
     
     try:
-        mapa.save(nome_arquivo)
+        mapa.save(caminho_completo)
         print(f"✅ Mapa salvo com sucesso!")
         
         # Verificar se o arquivo foi criado
-        if os.path.exists(nome_arquivo):
-            tamanho = os.path.getsize(nome_arquivo)
-            print(f"📁 Arquivo criado: {nome_arquivo} ({tamanho:,} bytes)")
+        if os.path.exists(caminho_completo):
+            tamanho = os.path.getsize(caminho_completo)
+            print(f"📁 Arquivo criado: {caminho_completo} ({tamanho:,} bytes)")
         else:
             print(f"❌ Arquivo não foi criado!")
             
@@ -300,11 +340,11 @@ def main():
     print("- 🚗 Grupos por tipo de veículo (todos os anos)")
     print("- 🎯 Grupos combinados específicos (ano + tipo)")
     print("- 📋 Popups informativos com detalhes de cada sinistro")
-    print("- 🗺️ Interface limpa com OpenStreetMap")
+    print("- 🗺️ Interface limpa com fundo cinza")
     print("- 🎛️ Controle de camadas para alternar visualizações")
-    print("- 📊 Painel informativo com instruções de uso")
+    print("- 📊 Painel informativo com instruções de uso e legenda de cores")
     
-    return nome_arquivo
+    return caminho_completo
 
 if __name__ == "__main__":
     arquivo_gerado = main()

@@ -74,15 +74,17 @@ class SinistrosCacheManager:
         
         if os.path.exists(cache_file):
             try:
-                # Verificar se o arquivo não está muito antigo (max 30 segundos)
+                # Verificar se o arquivo não está muito antigo (max 2 horas)
                 file_age = time.time() - os.path.getmtime(cache_file)
-                if file_age > 30:  # 30 segundos para resposta mais rápida
+                if file_age > 7200:  # 2 horas para melhor performance
                     # Cache muito antigo, remover para forçar atualização
                     os.remove(cache_file)
+                    self._log_cache_miss()
                     return None
                 
                 with open(cache_file, 'rb') as f:
                     cached_data = pickle.load(f)
+                    self._log_cache_hit()
                     return cached_data
             except Exception as e:
                 # Em caso de erro, remover cache corrompido
@@ -90,9 +92,29 @@ class SinistrosCacheManager:
                     os.remove(cache_file)
                 except:
                     pass
+                self._log_cache_miss()
                 return None
-        
-        return None
+        else:
+            self._log_cache_miss()
+            return None
+    
+    def _log_cache_hit(self):
+        """Registra hit no cache."""
+        try:
+            from ..core.performance_monitor import get_performance_monitor
+            monitor = get_performance_monitor()
+            monitor.log_cache_hit()
+        except:
+            pass  # Falha silenciosa
+    
+    def _log_cache_miss(self):
+        """Registra miss no cache."""
+        try:
+            from ..core.performance_monitor import get_performance_monitor
+            monitor = get_performance_monitor()
+            monitor.log_cache_miss()
+        except:
+            pass  # Falha silenciosa
     
     def save_to_cache(self, cache_key: str, data: gpd.GeoDataFrame):
         """
@@ -211,8 +233,9 @@ class SinistrosCacheManager:
         existing_columns = [col for col in columns_to_keep if col in gdf.columns]
         optimized_gdf = gdf[existing_columns].copy()
         
-        # Otimizar tipos de dados
-        optimized_gdf['id_sinistro'] = optimized_gdf['id_sinistro'].astype('int32')
+        # Otimizar tipos de dados para reduzir uso de memória (com tolerância a NaN)
+        if 'id_sinistro' in optimized_gdf.columns:
+            optimized_gdf['id_sinistro'] = pd.to_numeric(optimized_gdf['id_sinistro'], errors='coerce').fillna(-1).astype('int32')
         optimized_gdf['vitimas_fatais'] = optimized_gdf['vitimas_fatais'].astype('int8')
         optimized_gdf['vitimas_graves'] = optimized_gdf['vitimas_graves'].astype('int8')
         optimized_gdf['vitimas_leves'] = optimized_gdf['vitimas_leves'].astype('int8')
@@ -227,6 +250,17 @@ class SinistrosCacheManager:
         # Remover linhas com coordenadas inválidas (NaN)
         if 'latitude' in optimized_gdf.columns and 'longitude' in optimized_gdf.columns:
             optimized_gdf = optimized_gdf.dropna(subset=['latitude', 'longitude'])
+        
+        # Otimizar colunas categóricas
+        categorical_columns = ['nome_faixa_azul', 'periodo_relativo', 'periodo_descricao', 
+                              'gravidade', 'tipo_vitima', 'logradouro']
+        for col in categorical_columns:
+            if col in optimized_gdf.columns:
+                optimized_gdf[col] = optimized_gdf[col].astype('category')
+        
+        # Otimizar data
+        if 'data_acidente' in optimized_gdf.columns:
+            optimized_gdf['data_acidente'] = pd.to_datetime(optimized_gdf['data_acidente'])
         
         return optimized_gdf
     

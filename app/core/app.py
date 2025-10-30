@@ -25,6 +25,12 @@ from sinistros import (
     setup_sinistros_filters, apply_sinistros_filters, display_sinistros_summary,
     display_sinistros_analytics, get_cache_manager
 )
+try:
+    # Quando executado como pacote (ex.: streamlit run app/main.py)
+    from .performance_monitor import get_performance_monitor
+except ImportError:
+    # Quando executado diretamente (ex.: streamlit run app/core/app.py)
+    from core.performance_monitor import get_performance_monitor
 
 
 
@@ -100,10 +106,15 @@ def main():
         - Tamanho: {cache_info['total_size_mb']} MB
         
         **Otimizações Ativas:**
-        - ✅ Cache inteligente
+        - ✅ Cache inteligente (2h TTL)
         - ✅ Marcadores otimizados
-        - ✅ Sem limitações de dados
+        - ✅ Tipos de dados otimizados
+        - ✅ Processamento em lote
         """)
+        
+        # Monitor de performance
+        performance_monitor = get_performance_monitor()
+        performance_monitor.display_performance_widget()
         
         if st.button("🗑️ Limpar Cache"):
             cache_manager.clear_cache()
@@ -281,7 +292,7 @@ def main():
         st.markdown("")  # Espaçamento entre colunas
 
     with col_legenda:
-
+        st.subheader("📋 Legenda")
         
         # Preparar dados para legenda
         if gdf_sinistros_filtrados is not None and not gdf_sinistros_filtrados.empty:
@@ -293,9 +304,9 @@ def main():
             sinistros_antes = 0
             sinistros_depois = 0
         
-        # Criar legenda minimalista
+        # Criar legenda minimalista com raio de atribuição
         from mapa import create_minimalist_legend
-        create_minimalist_legend(total_sinistros, sinistros_antes, sinistros_depois)
+        create_minimalist_legend(total_sinistros, sinistros_antes, sinistros_depois, raio_selecionado)
 
     # NOVA SEÇÃO: Estatísticas - separada dos filtros
     st.markdown("---")  # Linha divisória

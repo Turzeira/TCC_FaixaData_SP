@@ -61,6 +61,10 @@ def setup_sinistros_filters(sinistros_data, faixas_existentes):
     # Inicialização do estado dos filtros de sinistros
     for key, default_value in {
         "raio_atribuicao_sinistros": "30m",
+        "raio_atribuicao_anterior": "30m",
+        "mostrar_aviso_mudanca_raio": False,
+        "raio_mudado_de": None,
+        "raio_mudado_para": None,
         "faixas_selecionadas_sinistros": [],
         "periodo_relativo_sinistros": [],
         "gravidade_sinistros": [],
@@ -72,6 +76,71 @@ def setup_sinistros_filters(sinistros_data, faixas_existentes):
     }.items():
         if key not in st.session_state:
             st.session_state[key] = default_value
+    
+    # Exibir modal de aviso se necessário
+    if st.session_state.get("mostrar_aviso_mudanca_raio", False):
+        raio_de = st.session_state.get("raio_mudado_de", "")
+        raio_para = st.session_state.get("raio_mudado_para", "")
+        
+        # Container de aviso destacado (mais compacto)
+        st.markdown(f"""
+        <div style="
+            background: linear-gradient(135deg, #FFF5F5 0%, #FFE5E5 100%);
+            border: 3px solid #FF6B6B;
+            border-radius: 12px;
+            padding: 30px;
+            margin: 20px auto;
+            box-shadow: 0 8px 30px rgba(255, 107, 107, 0.3);
+            max-width: 600px;
+        ">
+            <div style="
+                font-size: 32px;
+                font-weight: bold;
+                color: #FF6B6B;
+                text-align: center;
+                margin-bottom: 20px;
+            ">⚠️ ATENÇÃO</div>
+            <div style="
+                font-size: 20px;
+                color: #333;
+                text-align: center;
+                line-height: 1.6;
+                margin-bottom: 30px;
+            ">
+                A alteração do raio de atribuição de <strong style="color: #FF6B6B; font-size: 22px;">{raio_de}</strong> 
+                para <strong style="color: #FF6B6B; font-size: 22px;">{raio_para}</strong> afeta todas as análises e estatísticas dos sinistros!
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        # Botão de confirmação centralizado
+        col1, col2, col3 = st.columns([1, 2, 1])
+        with col2:
+            st.markdown("""
+            <style>
+            div[data-testid="stButton"] > button {
+                width: 100%;
+                background-color: #FF6B6B;
+                color: white;
+                font-size: 18px;
+                padding: 12px;
+                border-radius: 8px;
+                border: none;
+                font-weight: bold;
+            }
+            div[data-testid="stButton"] > button:hover {
+                background-color: #FF5252;
+            }
+            </style>
+            """, unsafe_allow_html=True)
+            
+            if st.button("✅ Ciente da alteração", key="fechar_modal_aviso", use_container_width=True):
+                st.session_state["mostrar_aviso_mudanca_raio"] = False
+                st.session_state["raio_atribuicao_anterior"] = raio_para
+                st.session_state["raio_atribuicao_sinistros"] = raio_para
+                st.rerun()
+        
+        st.markdown("---")
     
     # Verificar se houve reset e limpar todos os filtros
     if st.session_state.get("reset_filtros_sinistros", False):
@@ -86,6 +155,10 @@ def setup_sinistros_filters(sinistros_data, faixas_existentes):
     
     # Seleção do raio de atribuição
     st.markdown("**📏 Raio de Atribuição**")
+    
+    # Armazenar o raio anterior para detectar mudanças
+    raio_anterior = st.session_state.get("raio_atribuicao_anterior", st.session_state["raio_atribuicao_sinistros"])
+    
     raio_opcoes = {
         "10m": "10 metros",
         "30m": "30 metros", 
@@ -99,7 +172,22 @@ def setup_sinistros_filters(sinistros_data, faixas_existentes):
         index=list(raio_opcoes.keys()).index(st.session_state["raio_atribuicao_sinistros"]),
         key="raio_select"
     )
-    st.session_state["raio_atribuicao_sinistros"] = raio_selecionado
+    
+    # Detectar mudança no raio
+    if raio_selecionado != raio_anterior and raio_anterior in raio_opcoes.keys():
+        # Só marcar mudança se ainda não estiver com aviso pendente
+        if not st.session_state.get("mostrar_aviso_mudanca_raio", False):
+            st.session_state["mostrar_aviso_mudanca_raio"] = True
+            st.session_state["raio_mudado_de"] = raio_anterior
+            st.session_state["raio_mudado_para"] = raio_selecionado
+            st.rerun()
+    
+    # Se não há aviso pendente, atualizar o raio normalmente
+    if not st.session_state.get("mostrar_aviso_mudanca_raio", False):
+        st.session_state["raio_atribuicao_sinistros"] = raio_selecionado
+        # Atualizar o anterior também quando não há aviso
+        if raio_selecionado != st.session_state.get("raio_atribuicao_anterior"):
+            st.session_state["raio_atribuicao_anterior"] = raio_selecionado
     
     # Espaçamento
     st.markdown("")
