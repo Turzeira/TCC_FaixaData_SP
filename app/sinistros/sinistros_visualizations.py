@@ -750,17 +750,20 @@ def create_analise_ampla_charts():
             df_filtrado = df_anos[df_anos['Ano'].isin(anos_selecionados)].copy()
             df_filtrado = df_filtrado.sort_values('Ano')
             
-            # Criar dados para análise (excluindo 2025)
+            # Criar dados para análise (excluindo 2025 apenas para comparação)
             df_analise = df_filtrado[df_filtrado['Ano'] != 2025].copy()
             
             # Gráficos interativos (incluindo 2025 para visualização)
             create_interactive_charts(df_filtrado)
             
-            # Estatísticas resumidas (excluindo 2025)
+            # Estatísticas resumidas (usa df_filtrado para total incluindo 2025, df_analise para comparação)
             if len(df_analise) > 0:
-                create_summary_statistics(df_analise, [ano for ano in anos_selecionados if ano != 2025])
+                create_summary_statistics(df_filtrado, df_analise, anos_selecionados)
+            elif len(df_filtrado) > 0 and 2025 in anos_selecionados:
+                # Se só 2025 está selecionado, mostrar apenas total
+                create_summary_statistics(df_filtrado, df_filtrado, anos_selecionados)
             else:
-                st.info("ℹ️ Selecione anos diferentes de 2025 para análise estatística.")
+                st.info("ℹ️ Selecione pelo menos um ano para análise estatística.")
         else:
             st.warning("⚠️ Selecione pelo menos um ano para análise.")
     
@@ -853,19 +856,30 @@ def create_interactive_charts(df_filtrado):
     st.plotly_chart(fig, use_container_width=True)
     
 
-def create_summary_statistics(df_filtrado, anos_selecionados):
+def create_summary_statistics(df_filtrado_completo, df_analise, anos_selecionados):
     """
     Cria estatísticas resumidas comparando primeiro e último ano.
+    
+    Args:
+        df_filtrado_completo: DataFrame com todos os anos selecionados (incluindo 2025)
+        df_analise: DataFrame excluindo 2025 para comparação
+        anos_selecionados: Lista de anos selecionados pelo usuário
     """
     st.markdown("#### 📊 Análise Comparativa")
     
-    if len(df_filtrado) >= 2:
-        # Análise entre primeiro e último ano
-        primeiro_ano = df_filtrado['Ano'].min()
-        ultimo_ano = df_filtrado['Ano'].max()
+    # Calcular total de sinistros usando todos os anos selecionados (incluindo 2025)
+    total_sinistros = df_filtrado_completo['Acidentes'].sum()
+    primeiro_ano_filtrado = df_filtrado_completo['Ano'].min()
+    ultimo_ano_filtrado = df_filtrado_completo['Ano'].max()
+    
+    # Para comparação, usar apenas df_analise (sem 2025)
+    if len(df_analise) >= 2:
+        # Análise entre primeiro e último ano (excluindo 2025 da comparação)
+        primeiro_ano = df_analise['Ano'].min()
+        ultimo_ano = df_analise['Ano'].max()
         
-        primeiro_acidentes = df_filtrado[df_filtrado['Ano'] == primeiro_ano]['Acidentes'].iloc[0]
-        ultimo_acidentes = df_filtrado[df_filtrado['Ano'] == ultimo_ano]['Acidentes'].iloc[0]
+        primeiro_acidentes = df_analise[df_analise['Ano'] == primeiro_ano]['Acidentes'].iloc[0]
+        ultimo_acidentes = df_analise[df_analise['Ano'] == ultimo_ano]['Acidentes'].iloc[0]
         
         variacao_absoluta = ultimo_acidentes - primeiro_acidentes
         variacao_percentual = ((ultimo_acidentes - primeiro_acidentes) / primeiro_acidentes * 100) if primeiro_acidentes > 0 else 0
@@ -881,7 +895,7 @@ def create_summary_statistics(df_filtrado, anos_selecionados):
             cor_percentual = "#44AA44"  # Verde para melhoria
             cor_status = "#44AA44"  # Verde para melhoria
         
-        col1, col2, col3, col4 = st.columns(4)
+        col1, col2, col3, col4, col5 = st.columns(5)
         
         with col1:
             st.markdown(f"**Acidentes {primeiro_ano}**")
@@ -908,6 +922,16 @@ def create_summary_statistics(df_filtrado, anos_selecionados):
             else:
                 st.markdown("<p style='color: #666666; font-weight: bold;'>Estável</p>", unsafe_allow_html=True)
         
+        with col5:
+            st.markdown("**Total de Sinistros**")
+            st.markdown(f"<h3>{total_sinistros:,}</h3>", unsafe_allow_html=True)
+            # Mostrar período baseado nos anos filtrados
+            if primeiro_ano_filtrado == ultimo_ano_filtrado:
+                periodo = str(primeiro_ano_filtrado)
+            else:
+                periodo = f"{primeiro_ano_filtrado}-{ultimo_ano_filtrado}"
+            st.markdown(f"<p>Período: {periodo}</p>", unsafe_allow_html=True)
+        
         # Interpretação da variação com cores
         if variacao_absoluta < 0:
             st.success(f"✅ **Tendência Positiva**: Redução de {abs(variacao_absoluta):,} acidentes ({abs(variacao_percentual):.1f}%) entre {primeiro_ano} e {ultimo_ano}")
@@ -915,6 +939,23 @@ def create_summary_statistics(df_filtrado, anos_selecionados):
             st.error(f"⚠️ **Tendência Negativa**: Aumento de {variacao_absoluta:,} acidentes ({variacao_percentual:.1f}%) entre {primeiro_ano} e {ultimo_ano}")
         else:
             st.info(f"📊 **Tendência Estável**: Nenhuma variação entre {primeiro_ano} e {ultimo_ano}")
+    elif len(df_analise) == 1 or len(df_filtrado_completo) == 1:
+        # Apenas um ano selecionado ou apenas 2025
+        ano = df_filtrado_completo['Ano'].iloc[0]
+        acidentes = df_filtrado_completo['Acidentes'].iloc[0]
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            st.markdown(f"**Acidentes {ano}**")
+            st.markdown(f"<h3>{acidentes:,}</h3>", unsafe_allow_html=True)
+        
+        with col2:
+            st.markdown("**Total de Sinistros**")
+            st.markdown(f"<h3>{total_sinistros:,}</h3>", unsafe_allow_html=True)
+            st.markdown(f"<p>Período: {ano}</p>", unsafe_allow_html=True)
+        
+        st.info("ℹ️ Selecione pelo menos 2 anos (excluindo 2025) para análise comparativa.")
     else:
         st.info("ℹ️ Selecione pelo menos 2 anos para análise comparativa.")
 

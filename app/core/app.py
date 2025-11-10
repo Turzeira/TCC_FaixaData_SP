@@ -175,7 +175,7 @@ def main():
             text-align: center;
             width: 100%;
         ">
-            FaixaData - Sistema de Análise de Faixas Azuis de São Paulo
+            FaixaData - Sistema de Análise das Faixas Azuis de São Paulo
     </div>
     """, unsafe_allow_html=True)
     
