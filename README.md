@@ -931,7 +931,7 @@ O sistema implementa exceções especiais para diferentes faixas azuis:
 ### Melhorias Futuras Sugeridas
 
 1. **Clustering de marcadores**: Para áreas com muitos sinistros
-5. **Compressão de dados**: Para reduzir tamanho de arquivos
-6. **Plataforma disponivel na web**: Deixar a plataforma disponivel na web
-7. **Banco de Dados Robusto**: Criação de um banco de dados mais robusto, capaz de armazenar grande quantidade de informações e gerar dessas forma insights relevantes de forma continua e atualizada
-8 **Aréa do Administrador**: Local onde o usuario pode inserir informações de novas faixas, e o sistema atualizar de forma dinamica os calculos, e tambem ajustar as analises, criando dessa forma novos insights
+2. **Compressão de dados**: Para reduzir tamanho de arquivos
+3. **Plataforma disponivel na web**: Deixar a plataforma disponivel na web
+4. **Banco de Dados Escalável**: Desenvolvimento de um banco de dados relacional ou geoespacial mais robusto, capacitado a armazenar grandes volumes de registros, permitindo consultas otimizadas e geração de insights de forma contínua.
+5. **Módulo Administrativo**: Criação de uma interface dedicada a administradores, permitindo inserir novas informações de faixas, atualizar dados existentes e recalcular análises automaticamente. Esse módulo possibilitará que o sistema se mantenha atualizado e gere novos indicadores sem necessidade de ajustes manuais no código.
