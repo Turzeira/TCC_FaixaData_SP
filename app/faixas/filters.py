@@ -144,19 +144,39 @@ def setup_sidebar_filters(gdf_existing):
 def filter_geodataframes(gdf_existing, gdf_future, zona_selecionada, rua_selecionada):
     """
     Aplica os filtros de zona e rua aos GeoDataFrames de faixas existentes e futuras.
+    Versão otimizada com filtros combinados e menos cópias.
     """
-    filtered_existing = gdf_existing.copy()
-    if zona_selecionada:
-        filtered_existing = filtered_existing[filtered_existing["Zona de SP"].isin(zona_selecionada)]
-    if rua_selecionada:
-        filtered_existing = filtered_existing[filtered_existing["Principal Base"].isin(rua_selecionada)]
-
-    filtered_future = gdf_future.copy()
-    if not filtered_future.empty:
+    # Aplicar filtros de forma otimizada - combinando filtros em uma única operação
+    if zona_selecionada or rua_selecionada:
+        # Criar máscara combinada para evitar múltiplas filtragens
+        mask_existing = pd.Series(True, index=gdf_existing.index)
+        
         if zona_selecionada:
-            filtered_future = filtered_future[filtered_future["Zona de SP"].isin(zona_selecionada)]
+            mask_existing &= gdf_existing["Zona de SP"].isin(zona_selecionada)
         if rua_selecionada:
-            filtered_future = filtered_future[filtered_future["Principal Base"].isin(rua_selecionada)]
+            mask_existing &= gdf_existing["Principal Base"].isin(rua_selecionada)
+        
+        # Aplicar máscara combinada de uma vez
+        filtered_existing = gdf_existing[mask_existing].copy()
+    else:
+        # Sempre retornar cópia para evitar mutações indesejadas
+        filtered_existing = gdf_existing.copy()
+
+    # Aplicar os mesmos filtros para faixas futuras
+    if not gdf_future.empty:
+        if zona_selecionada or rua_selecionada:
+            mask_future = pd.Series(True, index=gdf_future.index)
+            
+            if zona_selecionada:
+                mask_future &= gdf_future["Zona de SP"].isin(zona_selecionada)
+            if rua_selecionada:
+                mask_future &= gdf_future["Principal Base"].isin(rua_selecionada)
+            
+            filtered_future = gdf_future[mask_future].copy()
+        else:
+            filtered_future = gdf_future.copy()
+    else:
+        filtered_future = gdf_future
 
     return filtered_existing, filtered_future
 
@@ -174,11 +194,13 @@ def display_summaries(gdf_filtered_existing, gdf_filtered_future, show_summary, 
 
     if show_existing_summary and not gdf_filtered_existing.empty:
         st.subheader("🟦 Resumo das Faixas Existentes Filtradas")
+        # Filtrar e formatar de forma mais eficiente
         df_existing_display = gdf_filtered_existing[
-            ["Principal Base", "Zona de SP", "Extensão (KM)", "Data de Implementação"]
-        ].copy()
-        df_existing_display = df_existing_display[df_existing_display["Extensão (KM)"] > 0]
-        df_existing_display["Extensão (KM)"] = df_existing_display["Extensão (KM)"].apply(lambda x: f"{round(x, 1)}")
+            gdf_filtered_existing["Extensão (KM)"] > 0
+        ][["Principal Base", "Zona de SP", "Extensão (KM)", "Data de Implementação"]].copy()
+        
+        # Formatação otimizada com operação vetorizada em vez de apply
+        df_existing_display["Extensão (KM)"] = df_existing_display["Extensão (KM)"].round(1).astype(str)
         st.dataframe(df_existing_display)
 
         if not df_existing_display.empty:
@@ -187,11 +209,11 @@ def display_summaries(gdf_filtered_existing, gdf_filtered_future, show_summary, 
 
     if show_future_summary and not gdf_filtered_future.empty:
         st.subheader("🟩 Resumo das Faixas Futuras Filtradas")
+        # Formatação otimizada com operação vetorizada
         df_future_display = gdf_filtered_future[
             ["Principal Base", "Zona de SP", "Extensao KM Estimada"]
         ].copy()
-        df_future_display["Extensao KM Estimada"] = df_future_display["Extensao KM Estimada"].apply(
-            lambda x: f"{round(x, 1)}")
+        df_future_display["Extensao KM Estimada"] = df_future_display["Extensao KM Estimada"].round(1).astype(str)
         df_future_display = df_future_display.rename(columns={"Extensao KM Estimada": "Extensão (KM) Estimada"})
         df_future_display["Data de Implementação"] = "Em análise"
         st.dataframe(df_future_display)

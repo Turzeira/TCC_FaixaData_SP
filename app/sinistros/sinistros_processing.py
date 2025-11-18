@@ -146,19 +146,16 @@ def preprocess_sinistros_data(gdf_sinistros):
         gdf_sinistros['vitimas_nao_disponivel']
     )
     
-    # Categorizar gravidade do acidente
-    def categorizar_gravidade(row):
-        if row['vitimas_fatais'] > 0:
-            return 'Fatal'
-        elif row['vitimas_graves'] > 0:
-            return 'Grave'
-        elif row['vitimas_leves'] > 0:
-            return 'Leve'
-        elif row['vitimas_nao_disponivel'] > 0:
-            return 'Nao Disponivel'
-
-    
-    gdf_sinistros['gravidade'] = gdf_sinistros.apply(categorizar_gravidade, axis=1)
+    # Categorizar gravidade do acidente - OTIMIZADO com operação vetorizada
+    # Usar np.select para operação vetorizada em vez de apply (muito mais rápido)
+    conditions = [
+        gdf_sinistros['vitimas_fatais'] > 0,
+        gdf_sinistros['vitimas_graves'] > 0,
+        gdf_sinistros['vitimas_leves'] > 0,
+        gdf_sinistros['vitimas_nao_disponivel'] > 0
+    ]
+    choices = ['Fatal', 'Grave', 'Leve', 'Nao Disponivel']
+    gdf_sinistros['gravidade'] = np.select(conditions, choices, default='Nao Disponivel')
     
     # Tratar valores NaN na coluna tipo_vitima
     gdf_sinistros['tipo_vitima'] = gdf_sinistros['tipo_vitima'].fillna('NAO DISPONIVEL')

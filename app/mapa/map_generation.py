@@ -60,26 +60,38 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
                            aggregated_future, gdf_sinistros_filtrados=None, mostrar_faixas=True):
     """
     Cria e exibe o mapa Folium com as faixas existentes, futuras e sinistros.
+    Versão otimizada com operações vetorizadas e processamento em lote.
     """
-    # Preparar dados para legenda
+    # Preparar dados para legenda - otimizado com operações vetorizadas
     if gdf_sinistros_filtrados is not None and not gdf_sinistros_filtrados.empty:
         total_sinistros = len(gdf_sinistros_filtrados)
-        sinistros_antes = len(gdf_sinistros_filtrados[gdf_sinistros_filtrados['periodo_relativo'] == 'ANTES'])
-        sinistros_depois = len(gdf_sinistros_filtrados[gdf_sinistros_filtrados['periodo_relativo'] == 'DEPOIS'])
+        # Usar operação vetorizada em vez de múltiplas filtragens
+        periodo_mask = gdf_sinistros_filtrados['periodo_relativo']
+        sinistros_antes = (periodo_mask == 'ANTES').sum()
+        sinistros_depois = (periodo_mask == 'DEPOIS').sum()
+        
+        # Pre-filtrar sinistros uma única vez para usar depois
+        sinistros_antes_gdf = gdf_sinistros_filtrados[periodo_mask == 'ANTES']
+        sinistros_depois_gdf = gdf_sinistros_filtrados[periodo_mask == 'DEPOIS']
     else:
         total_sinistros = 0
         sinistros_antes = 0
         sinistros_depois = 0
+        sinistros_antes_gdf = gpd.GeoDataFrame()
+        sinistros_depois_gdf = gpd.GeoDataFrame()
 
-    # Preparar dados das faixas apenas se devem ser mostradas
+    # Preparar dados das faixas apenas se devem ser mostradas - otimizado
     if mostrar_faixas:
-        gdf_map_data = gdf_filtered_existing.copy()
-        gdf_map_data["Fonte"] = "Existente"
-
+        # Evitar cópia desnecessária se não precisar concatenar
         if show_future_checkbox and not gdf_filtered_future.empty:
+            gdf_filtered_existing_with_source = gdf_filtered_existing.copy()
+            gdf_filtered_existing_with_source["Fonte"] = "Existente"
             gdf_filtered_future_copy = gdf_filtered_future.copy()
             gdf_filtered_future_copy["Fonte"] = "Futura"
-            gdf_map_data = pd.concat([gdf_map_data, gdf_filtered_future_copy], ignore_index=True)
+            gdf_map_data = pd.concat([gdf_filtered_existing_with_source, gdf_filtered_future_copy], ignore_index=True)
+        else:
+            gdf_map_data = gdf_filtered_existing.copy()
+            gdf_map_data["Fonte"] = "Existente"
     else:
         # Criar DataFrame vazio se faixas devem ser ocultadas
         gdf_map_data = gpd.GeoDataFrame()
@@ -110,127 +122,169 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
     # selected_source = st.session_state.get("selected_source")
     # ... e todo o bloco 'if selected_principal_base:'
 
-    # Plotar faixas existentes (apenas se devem ser mostradas)
-    if mostrar_faixas:
-        for _, row in gdf_filtered_existing.iterrows():
-            if row.geometry and row.geometry.geom_type == 'LineString':
-                coords = [[lat, lon] for lon, lat in row.geometry.coords]
-
-                total_extension = aggregated_existing.loc[
-                    aggregated_existing["Principal Base"] == row["Principal Base"],
-                    "Extensão (KM)"
-                ].values
-                total_extension = total_extension[0] if len(total_extension) > 0 else 0.0
-
-                popup_text = (
-                    f"<b>{row['Principal Base']}</b><br>"
-                    f"Extensão total: {total_extension:.2f} km<br>"
-                    f"Data de implementação: {row.get('Data de Implementação', 'Desconhecida')}"
-                )
-
-                # Cor padrão para todas as faixas
-                color = 'blue'
-
-                folium.PolyLine(
-                    coords,
-                    color=color,
-                    weight=5,
-                    opacity=0.8,
-                    popup=folium.Popup(popup_text, max_width=300)
-                ).add_to(m)
-
-    # Plotar faixas futuras (apenas se devem ser mostradas)
-    if mostrar_faixas and show_future_checkbox and not gdf_filtered_future.empty:
-        for _, row in gdf_filtered_future.iterrows():
-            if row.geometry and row.geometry.geom_type == 'LineString':
-                coords = [[lat, lon] for lon, lat in row.geometry.coords]
-
-                total_extension = aggregated_future.loc[
-                    aggregated_future["Principal Base"] == row["Principal Base"],
-                    "Extensao KM Estimada"
-                ].values
-                total_extension = total_extension[0] if len(total_extension) > 0 else 0.0
-
-                popup_text = (
-                    f"<b>{row['Principal Base']}</b><br>"
-                    f"Extensão estimada: {total_extension:.2f} km<br>"
-                    f"Data de implementação: Em análise"
-                )
-                folium.PolyLine(
-                    coords,
-                    color='#79BFD9',
-                    weight=5,
-                    opacity=0.8,
-                    popup=folium.Popup(popup_text, max_width=300)
-                ).add_to(m)
-
-    # Plotar sinistros se disponíveis com otimizações de performance
-    if gdf_sinistros_filtrados is not None and not gdf_sinistros_filtrados.empty:
-        # Exibir TODOS os sinistros para análise completa (sem limitações)
-        sinistros_antes = gdf_sinistros_filtrados[gdf_sinistros_filtrados['periodo_relativo'] == 'ANTES']
-        sinistros_depois = gdf_sinistros_filtrados[gdf_sinistros_filtrados['periodo_relativo'] == 'DEPOIS']
+    # Plotar faixas existentes (apenas se devem ser mostradas) - OTIMIZADO
+    if mostrar_faixas and not gdf_filtered_existing.empty:
+        # Filtrar apenas LineStrings de uma vez (vetorizado)
+        line_strings = gdf_filtered_existing[
+            gdf_filtered_existing.geometry.notna() & 
+            (gdf_filtered_existing.geometry.geom_type == 'LineString')
+        ].copy()
         
-        # Criar grupos de marcadores simples (sem clustering)
-        grupo_antes = folium.FeatureGroup(name=f"Sinistros Antes ({len(sinistros_antes)} exibidos)")
-        grupo_depois = folium.FeatureGroup(name=f"Sinistros Depois ({len(sinistros_depois)} exibidos)")
+        # Criar dicionário de extensões para lookup rápido (O(1) em vez de O(n))
+        extension_dict = dict(zip(
+            aggregated_existing["Principal Base"],
+            aggregated_existing["Extensão (KM)"]
+        )) if not aggregated_existing.empty else {}
         
-        # Função para criar marcadores otimizados com cores específicas
-        def create_optimized_marker(row, periodo_type):
-            """Cria um marcador otimizado com cores específicas por período"""
-            # Cores específicas conforme solicitado
-            if periodo_type == 'antes':
-                # Vermelho escuro para sinistros antes da implementação
-                marker_color = '#C42C1A'  # Vermelho escuro personalizado
-            else:  # depois
-                # Verde para sinistros depois da implementação (diferente do verde das faixas futuras)
-                marker_color = '#2E9431'  # Verde personalizado
+        # Processar todas as faixas existentes em lote
+        for idx, row in line_strings.iterrows():
+            principal_base = row['Principal Base']
+            coords = [[coord[1], coord[0]] for coord in row.geometry.coords]  # [lat, lon]
+            total_extension = extension_dict.get(principal_base, 0.0)
+            data_impl = row.get('Data de Implementação', 'Desconhecida')
             
-            # Tamanho uniforme para todos os sinistros (sem diferenciação por gravidade)
-            marker_size = 4  # Tamanho único para todos
-            
-            # Popup otimizado para melhor performance
             popup_text = (
-                f"<div style='font-size: 14px;'>"
-                f"<b>Sinistro ID:{row['id_sinistro']}</b><br>"
-                f"<b>Faixa:</b> {row['nome_faixa_azul']}<br>"
-                f"<b>Data Sinistro:</b> {row['data_acidente'].strftime('%d/%m/%Y')}<br>"
-                f"<b>Período:</b> {row['periodo_descricao']}<br>"
-                f"<b>Gravidade:</b> {row['gravidade']}<br>"
-                f"<b>Vítimas:</b> Fatais: {row['vitimas_fatais']}, "
-                f"Graves: {row['vitimas_graves']}, Leves: {row['vitimas_leves']}	, Não Disponível: {row['vitimas_nao_disponivel']}"
-                f"</div>"
+                f"<b>{principal_base}</b><br>"
+                f"Extensão total: {total_extension:.2f} km<br>"
+                f"Data de implementação: {data_impl}"
             )
             
-            # Usar CircleMarker otimizado com cores específicas
-            return folium.CircleMarker(
-                location=[row['latitude'], row['longitude']],
-                radius=marker_size,
-                popup=folium.Popup(popup_text, max_width=200),
-                color=marker_color,
-                fill=True,
-                fillColor=marker_color,
-                fillOpacity=0.8,
-                weight=1,
-                opacity=0.9
+            folium.PolyLine(
+                coords,
+                color='blue',
+                weight=5,
+                opacity=0.8,
+                popup=folium.Popup(popup_text, max_width=300)
+            ).add_to(m)
+
+    # Plotar faixas futuras (apenas se devem ser mostradas) - OTIMIZADO
+    if mostrar_faixas and show_future_checkbox and not gdf_filtered_future.empty:
+        # Filtrar apenas LineStrings de uma vez (vetorizado)
+        line_strings_future = gdf_filtered_future[
+            gdf_filtered_future.geometry.notna() & 
+            (gdf_filtered_future.geometry.geom_type == 'LineString')
+        ].copy()
+        
+        # Criar dicionário de extensões para lookup rápido
+        extension_dict_future = dict(zip(
+            aggregated_future["Principal Base"],
+            aggregated_future["Extensao KM Estimada"]
+        )) if not aggregated_future.empty else {}
+        
+        # Processar todas as faixas futuras em lote
+        for idx, row in line_strings_future.iterrows():
+            principal_base = row['Principal Base']
+            coords = [[coord[1], coord[0]] for coord in row.geometry.coords]  # [lat, lon]
+            total_extension = extension_dict_future.get(principal_base, 0.0)
+            
+            popup_text = (
+                f"<b>{principal_base}</b><br>"
+                f"Extensão estimada: {total_extension:.2f} km<br>"
+                f"Data de implementação: Em análise"
             )
+            
+            folium.PolyLine(
+                coords,
+                color='#79BFD9',
+                weight=5,
+                opacity=0.8,
+                popup=folium.Popup(popup_text, max_width=300)
+            ).add_to(m)
+
+    # Plotar sinistros se disponíveis com otimizações de performance - OTIMIZADO
+    if gdf_sinistros_filtrados is not None and not gdf_sinistros_filtrados.empty:
+        # Criar grupos de marcadores simples (sem clustering)
+        grupo_antes = folium.FeatureGroup(name=f"Sinistros Antes ({len(sinistros_antes_gdf)} exibidos)")
+        grupo_depois = folium.FeatureGroup(name=f"Sinistros Depois ({len(sinistros_depois_gdf)} exibidos)")
         
-        # Adicionar sinistros aos grupos com cores específicas
-        for _, row in sinistros_antes.iterrows():
-            if row.geometry and row.geometry.geom_type == 'Point':
-                marker = create_optimized_marker(row, 'antes')  # Roxo escuro
-                marker.add_to(grupo_antes)
+        # Cores e configurações pré-definidas
+        COLOR_ANTES = '#C42C1A'
+        COLOR_DEPOIS = '#2E9431'
+        MARKER_SIZE = 4
         
-        for _, row in sinistros_depois.iterrows():
-            if row.geometry and row.geometry.geom_type == 'Point':
-                marker = create_optimized_marker(row, 'depois')  # Marrom claro
-                marker.add_to(grupo_depois)
+        # Processar sinistros "antes" em lote - OTIMIZADO
+        if not sinistros_antes_gdf.empty:
+            # Filtrar apenas Points de uma vez (vetorizado)
+            points_antes = sinistros_antes_gdf[
+                sinistros_antes_gdf.geometry.notna() & 
+                (sinistros_antes_gdf.geometry.geom_type == 'Point')
+            ]
+            
+            # Preparar dados em formato de arrays para processamento rápido
+            for idx, row in points_antes.iterrows():
+                # Preparar popup de forma otimizada
+                data_str = row['data_acidente'].strftime('%d/%m/%Y') if pd.notna(row['data_acidente']) else 'N/A'
+                popup_text = (
+                    f"<div style='font-size: 14px;'>"
+                    f"<b>Sinistro ID:{row['id_sinistro']}</b><br>"
+                    f"<b>Faixa:</b> {row['nome_faixa_azul']}<br>"
+                    f"<b>Data Sinistro:</b> {data_str}<br>"
+                    f"<b>Período:</b> {row['periodo_descricao']}<br>"
+                    f"<b>Gravidade:</b> {row['gravidade']}<br>"
+                    f"<b>Vítimas:</b> Fatais: {row['vitimas_fatais']}, "
+                    f"Graves: {row['vitimas_graves']}, Leves: {row['vitimas_leves']}, "
+                    f"Não Disponível: {row['vitimas_nao_disponivel']}"
+                    f"</div>"
+                )
+                
+                folium.CircleMarker(
+                    location=[row['latitude'], row['longitude']],
+                    radius=MARKER_SIZE,
+                    popup=folium.Popup(popup_text, max_width=200),
+                    color=COLOR_ANTES,
+                    fill=True,
+                    fillColor=COLOR_ANTES,
+                    fillOpacity=0.8,
+                    weight=1,
+                    opacity=0.9
+                ).add_to(grupo_antes)
+        
+        # Processar sinistros "depois" em lote - OTIMIZADO
+        if not sinistros_depois_gdf.empty:
+            # Filtrar apenas Points de uma vez (vetorizado)
+            points_depois = sinistros_depois_gdf[
+                sinistros_depois_gdf.geometry.notna() & 
+                (sinistros_depois_gdf.geometry.geom_type == 'Point')
+            ]
+            
+            # Preparar dados em formato de arrays para processamento rápido
+            for idx, row in points_depois.iterrows():
+                # Preparar popup de forma otimizada
+                data_str = row['data_acidente'].strftime('%d/%m/%Y') if pd.notna(row['data_acidente']) else 'N/A'
+                popup_text = (
+                    f"<div style='font-size: 14px;'>"
+                    f"<b>Sinistro ID:{row['id_sinistro']}</b><br>"
+                    f"<b>Faixa:</b> {row['nome_faixa_azul']}<br>"
+                    f"<b>Data Sinistro:</b> {data_str}<br>"
+                    f"<b>Período:</b> {row['periodo_descricao']}<br>"
+                    f"<b>Gravidade:</b> {row['gravidade']}<br>"
+                    f"<b>Vítimas:</b> Fatais: {row['vitimas_fatais']}, "
+                    f"Graves: {row['vitimas_graves']}, Leves: {row['vitimas_leves']}, "
+                    f"Não Disponível: {row['vitimas_nao_disponivel']}"
+                    f"</div>"
+                )
+                
+                folium.CircleMarker(
+                    location=[row['latitude'], row['longitude']],
+                    radius=MARKER_SIZE,
+                    popup=folium.Popup(popup_text, max_width=200),
+                    color=COLOR_DEPOIS,
+                    fill=True,
+                    fillColor=COLOR_DEPOIS,
+                    fillOpacity=0.8,
+                    weight=1,
+                    opacity=0.9
+                ).add_to(grupo_depois)
         
         # Adicionar grupos ao mapa
-        grupo_antes.add_to(m)
-        grupo_depois.add_to(m)
+        if not sinistros_antes_gdf.empty:
+            grupo_antes.add_to(m)
+        if not sinistros_depois_gdf.empty:
+            grupo_depois.add_to(m)
         
-        # Adicionar controle de camadas
-        folium.LayerControl().add_to(m)
+        # Adicionar controle de camadas apenas se houver grupos
+        if not sinistros_antes_gdf.empty or not sinistros_depois_gdf.empty:
+            folium.LayerControl().add_to(m)
 
     # Configurações otimizadas para st_folium - mapa menor e alinhado à direita
     map_key = "folium_map_principal"

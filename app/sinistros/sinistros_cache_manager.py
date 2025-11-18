@@ -37,6 +37,7 @@ class SinistrosCacheManager:
                           filters: Dict[str, Any]) -> str:
         """
         Gera uma chave única para o cache baseada nos dados e filtros.
+        Versão otimizada com hash mais eficiente.
         
         Args:
             sinistros_data: GeoDataFrame com dados de sinistros
@@ -45,18 +46,23 @@ class SinistrosCacheManager:
         Returns:
             Chave única para o cache
         """
-        # Criar string com dados relevantes para o cache
+        # Criar string com dados relevantes para o cache - OTIMIZADO
         data_hash = hashlib.md5()
         
-        # Hash dos dados principais
+        # Hash dos dados principais - mais eficiente
         if not sinistros_data.empty:
-            data_hash.update(str(sinistros_data.shape).encode())
-            data_hash.update(str(sinistros_data.columns.tolist()).encode())
-            data_hash.update(str(sinistros_data['id_sinistro'].tolist()[:10]).encode())  # Primeiros 10 IDs
+            # Usar shape e hash dos IDs em uma única operação
+            data_hash.update(f"{sinistros_data.shape[0]}_{sinistros_data.shape[1]}".encode())
+            
+            # Hash dos IDs de forma mais eficiente (usar hash do numpy array)
+            if 'id_sinistro' in sinistros_data.columns:
+                id_hash = hash(tuple(sinistros_data['id_sinistro'].head(50).values))
+                data_hash.update(str(id_hash).encode())
         
-        # Hash dos filtros
-        filters_str = str(sorted(filters.items()))
-        data_hash.update(filters_str.encode())
+        # Hash dos filtros - mais eficiente usando tuple
+        filters_tuple = tuple(sorted((k, tuple(v) if isinstance(v, list) else v) 
+                                     for k, v in filters.items() if v))
+        data_hash.update(str(filters_tuple).encode())
         
         return data_hash.hexdigest()
     
@@ -170,6 +176,7 @@ class SinistrosCacheManager:
                                filters: Dict[str, Any]) -> gpd.GeoDataFrame:
         """
         Processa os dados de sinistros aplicando filtros e otimizações.
+        Versão otimizada com filtros combinados e operações vetorizadas.
         
         Args:
             sinistros_data: GeoDataFrame com dados de sinistros
@@ -181,28 +188,29 @@ class SinistrosCacheManager:
         if sinistros_data.empty:
             return sinistros_data
         
-        processed_data = sinistros_data.copy()
+        # Aplicar filtros de forma otimizada - combinando múltiplos filtros em uma única operação
+        # Em vez de múltiplas operações sequenciais, criar máscara combinada
+        mask = pd.Series(True, index=sinistros_data.index)
         
-        # Aplicar filtros se especificados
+        # Aplicar filtros usando operações vetorizadas
         if filters.get('faixas_selecionadas'):
-            processed_data = processed_data[
-                processed_data['nome_faixa_azul'].isin(filters['faixas_selecionadas'])
-            ]
+            mask &= sinistros_data['nome_faixa_azul'].isin(filters['faixas_selecionadas'])
         
         if filters.get('gravidades_selecionadas'):
-            processed_data = processed_data[
-                processed_data['gravidade'].isin(filters['gravidades_selecionadas'])
-            ]
+            mask &= sinistros_data['gravidade'].isin(filters['gravidades_selecionadas'])
         
         if filters.get('tipos_vitima_selecionados'):
-            processed_data = processed_data[
-                processed_data['tipo_vitima'].isin(filters['tipos_vitima_selecionados'])
-            ]
+            mask &= sinistros_data['tipo_vitima'].isin(filters['tipos_vitima_selecionados'])
         
         if filters.get('tipos_analise_selecionados'):
-            processed_data = processed_data[
-                processed_data['tipo_analise_periodo'].isin(filters['tipos_analise_selecionados'])
-            ]
+            mask &= sinistros_data['tipo_analise_periodo'].isin(filters['tipos_analise_selecionados'])
+        
+        # Aplicar filtro por período se especificado
+        if filters.get('periodo_selecionado'):
+            mask &= sinistros_data['periodo_relativo'].isin(filters['periodo_selecionado'])
+        
+        # Aplicar máscara combinada de uma vez (mais eficiente que múltiplas filtragens)
+        processed_data = sinistros_data[mask].copy()
         
         # Otimizações de performance
         processed_data = self._optimize_dataframe(processed_data)
