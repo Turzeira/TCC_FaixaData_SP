@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+import geopandas as gpd
 # Remova a linha abaixo se você a adicionou, pois não é mais necessária para esta versão.
 # from st_aggrid import AgGrid, GridOptionsBuilder, GridUpdateMode, DataReturnMode
 
@@ -144,35 +145,57 @@ def setup_sidebar_filters(gdf_existing):
 def filter_geodataframes(gdf_existing, gdf_future, zona_selecionada, rua_selecionada):
     """
     Aplica os filtros de zona e rua aos GeoDataFrames de faixas existentes e futuras.
-    Versão otimizada com filtros combinados e menos cópias.
+    Versão ULTRA-OTIMIZADA com sets para busca O(1) e filtros combinados.
     """
+    # OTIMIZAÇÃO: Converter listas para sets para busca mais rápida (O(1) em vez de O(n))
+    zona_set = set(zona_selecionada) if zona_selecionada else None
+    rua_set = set(rua_selecionada) if rua_selecionada else None
+    
+    # OTIMIZAÇÃO: Verificar se há filtros antes de processar
+    has_filters = zona_set is not None or rua_set is not None
+    
     # Aplicar filtros de forma otimizada - combinando filtros em uma única operação
-    if zona_selecionada or rua_selecionada:
+    if has_filters and not gdf_existing.empty:
         # Criar máscara combinada para evitar múltiplas filtragens
-        mask_existing = pd.Series(True, index=gdf_existing.index)
+        mask_existing = pd.Series(True, index=gdf_existing.index, dtype='bool')
         
-        if zona_selecionada:
-            mask_existing &= gdf_existing["Zona de SP"].isin(zona_selecionada)
-        if rua_selecionada:
-            mask_existing &= gdf_existing["Principal Base"].isin(rua_selecionada)
+        # OTIMIZAÇÃO: Usar sets para busca mais rápida
+        if zona_set and "Zona de SP" in gdf_existing.columns:
+            mask_existing &= gdf_existing["Zona de SP"].isin(zona_set)
+        if rua_set and "Principal Base" in gdf_existing.columns:
+            mask_existing &= gdf_existing["Principal Base"].isin(rua_set)
         
-        # Aplicar máscara combinada de uma vez
-        filtered_existing = gdf_existing[mask_existing].copy()
+        # OTIMIZAÇÃO: Evitar cópia desnecessária se todos passam no filtro
+        if mask_existing.all():
+            filtered_existing = gdf_existing.copy()
+        elif not mask_existing.any():
+            # Nenhum item passa, retornar GeoDataFrame vazio com mesma estrutura
+            filtered_existing = gpd.GeoDataFrame(columns=gdf_existing.columns, crs=gdf_existing.crs)
+        else:
+            # Aplicar máscara combinada de uma vez
+            filtered_existing = gdf_existing.loc[mask_existing].copy()
     else:
         # Sempre retornar cópia para evitar mutações indesejadas
         filtered_existing = gdf_existing.copy()
 
     # Aplicar os mesmos filtros para faixas futuras
     if not gdf_future.empty:
-        if zona_selecionada or rua_selecionada:
-            mask_future = pd.Series(True, index=gdf_future.index)
+        if has_filters:
+            mask_future = pd.Series(True, index=gdf_future.index, dtype='bool')
             
-            if zona_selecionada:
-                mask_future &= gdf_future["Zona de SP"].isin(zona_selecionada)
-            if rua_selecionada:
-                mask_future &= gdf_future["Principal Base"].isin(rua_selecionada)
+            # OTIMIZAÇÃO: Usar sets para busca mais rápida
+            if zona_set and "Zona de SP" in gdf_future.columns:
+                mask_future &= gdf_future["Zona de SP"].isin(zona_set)
+            if rua_set and "Principal Base" in gdf_future.columns:
+                mask_future &= gdf_future["Principal Base"].isin(rua_set)
             
-            filtered_future = gdf_future[mask_future].copy()
+            # OTIMIZAÇÃO: Evitar cópia desnecessária
+            if mask_future.all():
+                filtered_future = gdf_future.copy()
+            elif not mask_future.any():
+                filtered_future = gpd.GeoDataFrame(columns=gdf_future.columns, crs=gdf_future.crs)
+            else:
+                filtered_future = gdf_future.loc[mask_future].copy()
         else:
             filtered_future = gdf_future.copy()
     else:

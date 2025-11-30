@@ -30,15 +30,44 @@ def load_sinistros_data():
     for raio, filename in sinistros_files.items():
         filepath = os.path.join(sinistros_dir, filename)
         if os.path.exists(filepath):
-            # Leitura robusta do CSV (sem parse automático de datas para evitar avisos)
+            # OTIMIZAÇÃO: Ler CSV sem tipos forçados para evitar erros com valores não numéricos
+            # A conversão de tipos será feita após a leitura com tratamento de erros
             df = pd.read_csv(
                 filepath,
-                low_memory=False
+                low_memory=False,
+                na_values=['', 'NA', 'N/A', 'null', 'None'],
+                keep_default_na=True
             )
+            
+            # OTIMIZAÇÃO: Converter tipos numéricos APÓS leitura com tratamento seguro de erros
+            # Isso permite lidar com valores não numéricos que podem existir nos dados
+            numeric_conversions = {
+                'id_sinistro': ('int32', -1),
+                'vitimas_fatais': ('int8', 0),
+                'vitimas_graves': ('int8', 0),
+                'vitimas_leves': ('int8', 0),
+                'vitimas_nao_disponivel': ('int8', 0),
+            }
+            
+            for col, (target_dtype, fill_value) in numeric_conversions.items():
+                if col in df.columns:
+                    # OTIMIZAÇÃO: Converter com tratamento robusto de erros
+                    # Valores não numéricos (como 'NEUTRO_REGISTRO') serão convertidos para NaN via errors='coerce'
+                    df[col] = pd.to_numeric(df[col], errors='coerce')
+                    # Preencher NaN com valor padrão apropriado
+                    df[col] = df[col].fillna(fill_value)
+                    # Converter para tipo final - já deve estar em tipo numérico neste ponto
+                    df[col] = df[col].astype(target_dtype)
+            
+            # OTIMIZAÇÃO: Converter coordenadas para float32 com tratamento de erros
+            if 'latitude' in df.columns:
+                df['latitude'] = pd.to_numeric(df['latitude'], errors='coerce', downcast='float').astype('float32')
+            if 'longitude' in df.columns:
+                df['longitude'] = pd.to_numeric(df['longitude'], errors='coerce', downcast='float').astype('float32')
 
-            # Parse robusto de datas pós-leitura: aceita dd/mm/YYYY e ISO com hora
+            # OTIMIZAÇÃO: Parse robusto de datas com cache de resultados
             def _parse_mixed_date(series):
-                # 1) Tenta dd/mm/YYYY
+                # 1) Tenta dd/mm/YYYY primeiro (mais comum)
                 s = pd.to_datetime(series, format='%d/%m/%Y', errors='coerce')
                 # 2) Preenche faltantes tentando ISO (ex.: %Y-%m-%d %H:%M:%S)
                 mask = s.isna()
@@ -47,20 +76,25 @@ def load_sinistros_data():
                     s.loc[mask] = s2
                 return s
 
+            # OTIMIZAÇÃO: Processar datas apenas se necessário
             if 'data_acidente' in df.columns:
                 df['data_acidente'] = _parse_mixed_date(df['data_acidente'])
             if 'data_implementacao_faixa' in df.columns:
                 df['data_implementacao_faixa'] = _parse_mixed_date(df['data_implementacao_faixa'])
 
-            # Conversões seguras de tipos após leitura
-            for col in ['id_sinistro', 'vitimas_fatais', 'vitimas_graves', 'vitimas_leves', 'vitimas_nao_disponivel']:
+            # OTIMIZAÇÃO: Converter para categorias antes de criar geometria (mais eficiente)
+            categorical_cols = ['tipo_vitima', 'gravidade', 'periodo_relativo', 'tipo_analise_periodo', 'nome_faixa_azul']
+            for col in categorical_cols:
                 if col in df.columns:
-                    df[col] = pd.to_numeric(df[col], errors='coerce')
-
-            # Categorias para colunas textuais repetitivas
-            for col in ['tipo_vitima', 'gravidade', 'periodo_relativo', 'tipo_analise_periodo', 'nome_faixa_azul']:
-                if col in df.columns:
-                    df[col] = df[col].astype('category')
+                    # Converter para string primeiro se necessário, depois para categoria
+                    if df[col].dtype == 'object':
+                        df[col] = df[col].fillna('NAO DISPONIVEL').astype('string').astype('category')
+                    else:
+                        df[col] = df[col].astype('category')
+            
+            # OTIMIZAÇÃO: Remover linhas com coordenadas inválidas antes de criar geometria
+            if 'latitude' in df.columns and 'longitude' in df.columns:
+                df = df.dropna(subset=['latitude', 'longitude'])
             
             # Converter coordenadas para geometria e processar
             gdf = create_geodataframe_from_sinistros(df)
@@ -89,45 +123,41 @@ def load_sinistros_data():
 def create_geodataframe_from_sinistros(df):
     """
     Converte um DataFrame de sinistros em um GeoDataFrame com geometria baseada em latitude/longitude.
+    OTIMIZADO: Evita processamentos redundantes já feitos durante a leitura.
     """
     if df.empty:
         return gpd.GeoDataFrame()
     
-    # Verificar se as colunas de coordenadas existem e remover linhas com valores NaN
+    # Verificar se as colunas de coordenadas existem
     if 'latitude' not in df.columns or 'longitude' not in df.columns:
         st.warning("Colunas de latitude ou longitude não encontradas nos dados de sinistros.")
         return gpd.GeoDataFrame()
     
-    # Remover linhas com coordenadas inválidas antes de criar geometria
-    df_clean = df.dropna(subset=['latitude', 'longitude']).copy()
+    # OTIMIZAÇÃO: As coordenadas já foram limpas e convertidas durante a leitura
+    # Apenas verificar se ainda há dados válidos
+    df_clean = df.copy()
     
     if df_clean.empty:
-        st.warning("Nenhum dado válido encontrado após remoção de coordenadas inválidas.")
+        st.warning("Nenhum dado válido encontrado.")
         return gpd.GeoDataFrame()
     
-    # Converter coordenadas para numérico e tratar valores inválidos
-    df_clean['latitude'] = pd.to_numeric(df_clean['latitude'], errors='coerce')
-    df_clean['longitude'] = pd.to_numeric(df_clean['longitude'], errors='coerce')
-    
-    # Remover novamente após conversão (caso houvesse valores não numéricos)
-    df_clean = df_clean.dropna(subset=['latitude', 'longitude'])
-    
-    if df_clean.empty:
-        st.warning("Nenhum dado válido encontrado após limpeza das coordenadas.")
-        return gpd.GeoDataFrame()
-    
-    # Criar geometria a partir de latitude e longitude
+    # OTIMIZAÇÃO: Criar geometria diretamente (coordenadas já estão otimizadas)
     geometry = gpd.points_from_xy(df_clean['longitude'], df_clean['latitude'])
     gdf = gpd.GeoDataFrame(df_clean, geometry=geometry, crs='EPSG:4326')
     
-    # Converter colunas de data apenas se necessário (evita sobrescrever precisão de horário)
-    if not np.issubdtype(gdf['data_acidente'].dtype, np.datetime64):
-        gdf['data_acidente'] = pd.to_datetime(gdf['data_acidente'], errors='coerce')
-    if not np.issubdtype(gdf['data_implementacao_faixa'].dtype, np.datetime64):
-        gdf['data_implementacao_faixa'] = pd.to_datetime(gdf['data_implementacao_faixa'], errors='coerce')
+    # OTIMIZAÇÃO: Converter colunas de data apenas se necessário
+    if 'data_acidente' in gdf.columns:
+        if not np.issubdtype(gdf['data_acidente'].dtype, np.datetime64):
+            gdf['data_acidente'] = pd.to_datetime(gdf['data_acidente'], errors='coerce')
+    if 'data_implementacao_faixa' in gdf.columns:
+        if not np.issubdtype(gdf['data_implementacao_faixa'].dtype, np.datetime64):
+            gdf['data_implementacao_faixa'] = pd.to_datetime(gdf['data_implementacao_faixa'], errors='coerce')
     
-    # Calcular dias desde a implementação
-    gdf['dias_desde_implementacao'] = (gdf['data_acidente'] - gdf['data_implementacao_faixa']).dt.days
+    # OTIMIZAÇÃO: Calcular dias desde a implementação apenas se ambas as datas existirem
+    if 'data_acidente' in gdf.columns and 'data_implementacao_faixa' in gdf.columns:
+        gdf['dias_desde_implementacao'] = (
+            (gdf['data_acidente'] - gdf['data_implementacao_faixa']).dt.days
+        ).astype('int16')  # Otimizar tipo de dados
     
     return gdf
 

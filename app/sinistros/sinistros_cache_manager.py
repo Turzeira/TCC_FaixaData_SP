@@ -37,7 +37,7 @@ class SinistrosCacheManager:
                           filters: Dict[str, Any]) -> str:
         """
         Gera uma chave única para o cache baseada nos dados e filtros.
-        Versão otimizada com hash mais eficiente.
+        Versão ULTRA-OTIMIZADA com hash mais eficiente e menos processamento.
         
         Args:
             sinistros_data: GeoDataFrame com dados de sinistros
@@ -46,22 +46,36 @@ class SinistrosCacheManager:
         Returns:
             Chave única para o cache
         """
-        # Criar string com dados relevantes para o cache - OTIMIZADO
-        data_hash = hashlib.md5()
+        # OTIMIZAÇÃO: Usar hashlib.sha256 com atualizações mais eficientes
+        data_hash = hashlib.sha256()
         
-        # Hash dos dados principais - mais eficiente
+        # OTIMIZAÇÃO: Hash dos dados principais - usar apenas informações essenciais
         if not sinistros_data.empty:
-            # Usar shape e hash dos IDs em uma única operação
-            data_hash.update(f"{sinistros_data.shape[0]}_{sinistros_data.shape[1]}".encode())
+            # Usar shape, número de linhas e hash rápido dos primeiros IDs
+            rows, cols = sinistros_data.shape
+            data_hash.update(f"{rows}_{cols}".encode())
             
-            # Hash dos IDs de forma mais eficiente (usar hash do numpy array)
+            # OTIMIZAÇÃO: Hash apenas dos primeiros e últimos IDs (mais rápido)
             if 'id_sinistro' in sinistros_data.columns:
-                id_hash = hash(tuple(sinistros_data['id_sinistro'].head(50).values))
+                id_series = sinistros_data['id_sinistro']
+                # Pegar primeiros 10 e últimos 10 IDs para hash rápido
+                sample_ids = pd.concat([id_series.head(10), id_series.tail(10)])
+                id_hash = hash(tuple(sample_ids.values))
                 data_hash.update(str(id_hash).encode())
         
-        # Hash dos filtros - mais eficiente usando tuple
-        filters_tuple = tuple(sorted((k, tuple(v) if isinstance(v, list) else v) 
-                                     for k, v in filters.items() if v))
+        # OTIMIZAÇÃO: Hash dos filtros - mais eficiente, evitar ordenação quando possível
+        # Converter filtros para formato hashável de forma mais rápida
+        filters_data = []
+        for k, v in filters.items():
+            if v:  # Apenas incluir filtros não vazios
+                if isinstance(v, list):
+                    # OTIMIZAÇÃO: Usar tuple diretamente sem ordenação quando não necessário
+                    filters_data.append((k, tuple(sorted(v) if len(v) < 100 else v)))
+                else:
+                    filters_data.append((k, v))
+        
+        # OTIMIZAÇÃO: Criar hash do tuple sem converter para string primeiro
+        filters_tuple = tuple(filters_data)
         data_hash.update(str(filters_tuple).encode())
         
         return data_hash.hexdigest()
@@ -176,7 +190,7 @@ class SinistrosCacheManager:
                                filters: Dict[str, Any]) -> gpd.GeoDataFrame:
         """
         Processa os dados de sinistros aplicando filtros e otimizações.
-        Versão otimizada com filtros combinados e operações vetorizadas.
+        Versão ULTRA-OTIMIZADA com filtros combinados e operações vetorizadas.
         
         Args:
             sinistros_data: GeoDataFrame com dados de sinistros
@@ -188,29 +202,49 @@ class SinistrosCacheManager:
         if sinistros_data.empty:
             return sinistros_data
         
-        # Aplicar filtros de forma otimizada - combinando múltiplos filtros em uma única operação
-        # Em vez de múltiplas operações sequenciais, criar máscara combinada
-        mask = pd.Series(True, index=sinistros_data.index)
+        # OTIMIZAÇÃO: Verificar se há filtros antes de criar máscara
+        has_filters = any(filters.values())
+        if not has_filters:
+            # Se não há filtros, apenas otimizar e retornar
+            return self._optimize_dataframe(sinistros_data.copy())
         
-        # Aplicar filtros usando operações vetorizadas
-        if filters.get('faixas_selecionadas'):
-            mask &= sinistros_data['nome_faixa_azul'].isin(filters['faixas_selecionadas'])
+        # OTIMIZAÇÃO: Aplicar filtros de forma otimizada - criar máscara combinada
+        # Usar numpy array para melhor performance quando possível
+        mask = pd.Series(True, index=sinistros_data.index, dtype='bool')
         
-        if filters.get('gravidades_selecionadas'):
-            mask &= sinistros_data['gravidade'].isin(filters['gravidades_selecionadas'])
+        # OTIMIZAÇÃO: Aplicar filtros usando operações vetorizadas com verificação de existência
+        if filters.get('faixas_selecionadas') and 'nome_faixa_azul' in sinistros_data.columns:
+            faixas_set = set(filters['faixas_selecionadas'])  # Set para busca O(1)
+            mask &= sinistros_data['nome_faixa_azul'].isin(faixas_set)
         
-        if filters.get('tipos_vitima_selecionados'):
-            mask &= sinistros_data['tipo_vitima'].isin(filters['tipos_vitima_selecionados'])
+        if filters.get('gravidades_selecionadas') and 'gravidade' in sinistros_data.columns:
+            gravidades_set = set(filters['gravidades_selecionadas'])
+            mask &= sinistros_data['gravidade'].isin(gravidades_set)
         
-        if filters.get('tipos_analise_selecionados'):
-            mask &= sinistros_data['tipo_analise_periodo'].isin(filters['tipos_analise_selecionados'])
+        if filters.get('tipos_vitima_selecionados') and 'tipo_vitima' in sinistros_data.columns:
+            tipos_set = set(filters['tipos_vitima_selecionados'])
+            mask &= sinistros_data['tipo_vitima'].isin(tipos_set)
+        
+        if filters.get('tipos_analise_selecionados') and 'tipo_analise_periodo' in sinistros_data.columns:
+            analise_set = set(filters['tipos_analise_selecionados'])
+            mask &= sinistros_data['tipo_analise_periodo'].isin(analise_set)
         
         # Aplicar filtro por período se especificado
-        if filters.get('periodo_selecionado'):
-            mask &= sinistros_data['periodo_relativo'].isin(filters['periodo_selecionado'])
+        if filters.get('periodo_selecionado') and 'periodo_relativo' in sinistros_data.columns:
+            periodo_set = set(filters['periodo_selecionado'])
+            mask &= sinistros_data['periodo_relativo'].isin(periodo_set)
         
-        # Aplicar máscara combinada de uma vez (mais eficiente que múltiplas filtragens)
-        processed_data = sinistros_data[mask].copy()
+        # OTIMIZAÇÃO: Aplicar máscara combinada de uma vez (mais eficiente)
+        # Usar .loc para evitar cópia desnecessária se possível
+        if mask.all():
+            # Todos os itens passam no filtro, não precisa filtrar
+            processed_data = sinistros_data.copy()
+        elif not mask.any():
+            # Nenhum item passa no filtro, retornar GeoDataFrame vazio
+            return gpd.GeoDataFrame(columns=sinistros_data.columns, crs=sinistros_data.crs)
+        else:
+            # Aplicar filtro usando indexação booleana otimizada
+            processed_data = sinistros_data.loc[mask].copy()
         
         # Otimizações de performance
         processed_data = self._optimize_dataframe(processed_data)
@@ -220,6 +254,7 @@ class SinistrosCacheManager:
     def _optimize_dataframe(self, gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         """
         Aplica otimizações ao GeoDataFrame para melhor performance.
+        OTIMIZADO: Evita múltiplas cópias e operações redundantes.
         
         Args:
             gdf: GeoDataFrame para otimizar
@@ -230,7 +265,7 @@ class SinistrosCacheManager:
         if gdf.empty:
             return gdf
         
-        # Remover colunas desnecessárias se existirem
+        # OTIMIZAÇÃO: Remover colunas desnecessárias apenas se houver colunas extras
         columns_to_keep = [
             'id_sinistro', 'nome_faixa_azul', 'data_acidente', 'periodo_relativo',
             'periodo_descricao', 'gravidade', 'tipo_vitima', 'vitimas_fatais',
@@ -238,37 +273,71 @@ class SinistrosCacheManager:
             'total_vitimas', 'logradouro', 'latitude', 'longitude', 'geometry'
         ]
         
+        # OTIMIZAÇÃO: Verificar se já tem apenas as colunas necessárias
         existing_columns = [col for col in columns_to_keep if col in gdf.columns]
-        optimized_gdf = gdf[existing_columns].copy()
+        extra_columns = [col for col in gdf.columns if col not in columns_to_keep]
         
-        # Otimizar tipos de dados para reduzir uso de memória (com tolerância a NaN)
+        if extra_columns:
+            # Apenas copiar se houver colunas extras para remover
+            optimized_gdf = gdf[existing_columns].copy()
+        else:
+            # Usar view se possível (mais rápido), mas copiar para evitar problemas
+            optimized_gdf = gdf.copy()
+        
+        # OTIMIZAÇÃO: Otimizar tipos de dados em lote para melhor performance
+        # Verificar tipos antes de converter para evitar operações desnecessárias
         if 'id_sinistro' in optimized_gdf.columns:
-            optimized_gdf['id_sinistro'] = pd.to_numeric(optimized_gdf['id_sinistro'], errors='coerce').fillna(-1).astype('int32')
-        optimized_gdf['vitimas_fatais'] = optimized_gdf['vitimas_fatais'].astype('int8')
-        optimized_gdf['vitimas_graves'] = optimized_gdf['vitimas_graves'].astype('int8')
-        optimized_gdf['vitimas_leves'] = optimized_gdf['vitimas_leves'].astype('int8')
-        optimized_gdf['total_vitimas'] = optimized_gdf['total_vitimas'].astype('int8')
+            if optimized_gdf['id_sinistro'].dtype != 'int32':
+                optimized_gdf['id_sinistro'] = pd.to_numeric(
+                    optimized_gdf['id_sinistro'], errors='coerce'
+                ).fillna(-1).astype('int32')
         
-        # Otimizar coordenadas - tratar valores NaN primeiro
+        # OTIMIZAÇÃO: Converter colunas numéricas apenas se necessário
+        numeric_cols = {
+            'vitimas_fatais': 'int8',
+            'vitimas_graves': 'int8',
+            'vitimas_leves': 'int8',
+            'vitimas_nao_disponivel': 'int8',
+            'total_vitimas': 'int8'
+        }
+        
+        for col, target_dtype in numeric_cols.items():
+            if col in optimized_gdf.columns and optimized_gdf[col].dtype != target_dtype:
+                optimized_gdf[col] = optimized_gdf[col].astype(target_dtype)
+        
+        # OTIMIZAÇÃO: Coordenadas já devem estar otimizadas, apenas verificar
         if 'latitude' in optimized_gdf.columns:
-            optimized_gdf['latitude'] = pd.to_numeric(optimized_gdf['latitude'], errors='coerce').astype('float32')
+            if optimized_gdf['latitude'].dtype != 'float32':
+                optimized_gdf['latitude'] = pd.to_numeric(
+                    optimized_gdf['latitude'], errors='coerce', downcast='float'
+                ).astype('float32')
         if 'longitude' in optimized_gdf.columns:
-            optimized_gdf['longitude'] = pd.to_numeric(optimized_gdf['longitude'], errors='coerce').astype('float32')
+            if optimized_gdf['longitude'].dtype != 'float32':
+                optimized_gdf['longitude'] = pd.to_numeric(
+                    optimized_gdf['longitude'], errors='coerce', downcast='float'
+                ).astype('float32')
         
-        # Remover linhas com coordenadas inválidas (NaN)
+        # OTIMIZAÇÃO: Remover linhas com coordenadas inválidas apenas se necessário
         if 'latitude' in optimized_gdf.columns and 'longitude' in optimized_gdf.columns:
-            optimized_gdf = optimized_gdf.dropna(subset=['latitude', 'longitude'])
+            invalid_coords = optimized_gdf[['latitude', 'longitude']].isna().any(axis=1)
+            if invalid_coords.any():
+                optimized_gdf = optimized_gdf[~invalid_coords].copy()
         
-        # Otimizar colunas categóricas
+        # OTIMIZAÇÃO: Otimizar colunas categóricas apenas se não forem já categóricas
         categorical_columns = ['nome_faixa_azul', 'periodo_relativo', 'periodo_descricao', 
                               'gravidade', 'tipo_vitima', 'logradouro']
         for col in categorical_columns:
-            if col in optimized_gdf.columns:
-                optimized_gdf[col] = optimized_gdf[col].astype('category')
+            if col in optimized_gdf.columns and optimized_gdf[col].dtype.name != 'category':
+                # OTIMIZAÇÃO: Converter para string primeiro se necessário
+                if optimized_gdf[col].dtype == 'object':
+                    optimized_gdf[col] = optimized_gdf[col].astype('string').astype('category')
+                else:
+                    optimized_gdf[col] = optimized_gdf[col].astype('category')
         
-        # Otimizar data
+        # OTIMIZAÇÃO: Otimizar data apenas se não for datetime
         if 'data_acidente' in optimized_gdf.columns:
-            optimized_gdf['data_acidente'] = pd.to_datetime(optimized_gdf['data_acidente'])
+            if not pd.api.types.is_datetime64_any_dtype(optimized_gdf['data_acidente']):
+                optimized_gdf['data_acidente'] = pd.to_datetime(optimized_gdf['data_acidente'], errors='coerce')
         
         return optimized_gdf
     

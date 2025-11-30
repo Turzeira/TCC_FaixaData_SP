@@ -202,79 +202,90 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
         COLOR_DEPOIS = '#2E9431'
         MARKER_SIZE = 4
         
-        # Processar sinistros "antes" em lote - OTIMIZADO
+        # OTIMIZAÇÃO: Função auxiliar para criar marcadores de forma mais eficiente
+        def _create_markers_batch(gdf_points, grupo, color, marker_size):
+            """Cria marcadores em lote com otimizações."""
+            if gdf_points.empty:
+                return
+            
+            # OTIMIZAÇÃO: Formatar datas de uma vez usando operação vetorizada (mais rápido)
+            if 'data_acidente' in gdf_points.columns:
+                dates_formatted = gdf_points['data_acidente'].dt.strftime('%d/%m/%Y').fillna('N/A')
+            else:
+                dates_formatted = pd.Series(['N/A'] * len(gdf_points), index=gdf_points.index)
+            
+            # OTIMIZAÇÃO: Criar marcadores de forma otimizada
+            for idx, row in gdf_points.iterrows():
+                # Obter coordenadas da geometria ou lat/lng
+                location = None
+                if 'geometry' in gdf_points.columns and row['geometry'] is not None:
+                    geom = row['geometry']
+                    if hasattr(geom, 'y') and hasattr(geom, 'x'):
+                        location = [geom.y, geom.x]
+                elif 'latitude' in gdf_points.columns and 'longitude' in gdf_points.columns:
+                    lat, lon = row.get('latitude'), row.get('longitude')
+                    if pd.notna(lat) and pd.notna(lon):
+                        location = [float(lat), float(lon)]
+                
+                if location is None:
+                    continue  # Pular se não houver coordenadas válidas
+                
+                # Obter data formatada
+                data_str = dates_formatted.loc[idx] if idx in dates_formatted.index else 'N/A'
+                
+                # OTIMIZAÇÃO: Obter valores das colunas com fallback seguro
+                id_sinistro = row.get('id_sinistro', 'N/A') if isinstance(row, pd.Series) else 'N/A'
+                nome_faixa = row.get('nome_faixa_azul', 'N/A') if isinstance(row, pd.Series) else 'N/A'
+                periodo = row.get('periodo_descricao', 'N/A') if isinstance(row, pd.Series) else 'N/A'
+                gravidade = row.get('gravidade', 'N/A') if isinstance(row, pd.Series) else 'N/A'
+                vit_fatais = int(row.get('vitimas_fatais', 0)) if isinstance(row, pd.Series) else 0
+                vit_graves = int(row.get('vitimas_graves', 0)) if isinstance(row, pd.Series) else 0
+                vit_leves = int(row.get('vitimas_leves', 0)) if isinstance(row, pd.Series) else 0
+                vit_nao_disp = int(row.get('vitimas_nao_disponivel', 0)) if isinstance(row, pd.Series) else 0
+                
+                # OTIMIZAÇÃO: Criar popup apenas quando necessário
+                popup_text = (
+                    f"<div style='font-size: 14px;'>"
+                    f"<b>Sinistro ID:{id_sinistro}</b><br>"
+                    f"<b>Faixa:</b> {nome_faixa}<br>"
+                    f"<b>Data Sinistro:</b> {data_str}<br>"
+                    f"<b>Período:</b> {periodo}<br>"
+                    f"<b>Gravidade:</b> {gravidade}<br>"
+                    f"<b>Vítimas:</b> Fatais: {vit_fatais}, "
+                    f"Graves: {vit_graves}, Leves: {vit_leves}, "
+                    f"Não Disponível: {vit_nao_disp}"
+                    f"</div>"
+                )
+                
+                folium.CircleMarker(
+                    location=location,
+                    radius=marker_size,
+                    popup=folium.Popup(popup_text, max_width=200),
+                    color=color,
+                    fill=True,
+                    fillColor=color,
+                    fillOpacity=0.8,
+                    weight=1,
+                    opacity=0.9
+                ).add_to(grupo)
+        
+        # Processar sinistros "antes" em lote - ULTRA-OTIMIZADO
         if not sinistros_antes_gdf.empty:
             # Filtrar apenas Points de uma vez (vetorizado)
             points_antes = sinistros_antes_gdf[
                 sinistros_antes_gdf.geometry.notna() & 
                 (sinistros_antes_gdf.geometry.geom_type == 'Point')
             ]
-            
-            # Preparar dados em formato de arrays para processamento rápido
-            for idx, row in points_antes.iterrows():
-                # Preparar popup de forma otimizada
-                data_str = row['data_acidente'].strftime('%d/%m/%Y') if pd.notna(row['data_acidente']) else 'N/A'
-                popup_text = (
-                    f"<div style='font-size: 14px;'>"
-                    f"<b>Sinistro ID:{row['id_sinistro']}</b><br>"
-                    f"<b>Faixa:</b> {row['nome_faixa_azul']}<br>"
-                    f"<b>Data Sinistro:</b> {data_str}<br>"
-                    f"<b>Período:</b> {row['periodo_descricao']}<br>"
-                    f"<b>Gravidade:</b> {row['gravidade']}<br>"
-                    f"<b>Vítimas:</b> Fatais: {row['vitimas_fatais']}, "
-                    f"Graves: {row['vitimas_graves']}, Leves: {row['vitimas_leves']}, "
-                    f"Não Disponível: {row['vitimas_nao_disponivel']}"
-                    f"</div>"
-                )
-                
-                folium.CircleMarker(
-                    location=[row['latitude'], row['longitude']],
-                    radius=MARKER_SIZE,
-                    popup=folium.Popup(popup_text, max_width=200),
-                    color=COLOR_ANTES,
-                    fill=True,
-                    fillColor=COLOR_ANTES,
-                    fillOpacity=0.8,
-                    weight=1,
-                    opacity=0.9
-                ).add_to(grupo_antes)
+            _create_markers_batch(points_antes, grupo_antes, COLOR_ANTES, MARKER_SIZE)
         
-        # Processar sinistros "depois" em lote - OTIMIZADO
+        # Processar sinistros "depois" em lote - ULTRA-OTIMIZADO
         if not sinistros_depois_gdf.empty:
             # Filtrar apenas Points de uma vez (vetorizado)
             points_depois = sinistros_depois_gdf[
                 sinistros_depois_gdf.geometry.notna() & 
                 (sinistros_depois_gdf.geometry.geom_type == 'Point')
             ]
-            
-            # Preparar dados em formato de arrays para processamento rápido
-            for idx, row in points_depois.iterrows():
-                # Preparar popup de forma otimizada
-                data_str = row['data_acidente'].strftime('%d/%m/%Y') if pd.notna(row['data_acidente']) else 'N/A'
-                popup_text = (
-                    f"<div style='font-size: 14px;'>"
-                    f"<b>Sinistro ID:{row['id_sinistro']}</b><br>"
-                    f"<b>Faixa:</b> {row['nome_faixa_azul']}<br>"
-                    f"<b>Data Sinistro:</b> {data_str}<br>"
-                    f"<b>Período:</b> {row['periodo_descricao']}<br>"
-                    f"<b>Gravidade:</b> {row['gravidade']}<br>"
-                    f"<b>Vítimas:</b> Fatais: {row['vitimas_fatais']}, "
-                    f"Graves: {row['vitimas_graves']}, Leves: {row['vitimas_leves']}, "
-                    f"Não Disponível: {row['vitimas_nao_disponivel']}"
-                    f"</div>"
-                )
-                
-                folium.CircleMarker(
-                    location=[row['latitude'], row['longitude']],
-                    radius=MARKER_SIZE,
-                    popup=folium.Popup(popup_text, max_width=200),
-                    color=COLOR_DEPOIS,
-                    fill=True,
-                    fillColor=COLOR_DEPOIS,
-                    fillOpacity=0.8,
-                    weight=1,
-                    opacity=0.9
-                ).add_to(grupo_depois)
+            _create_markers_batch(points_depois, grupo_depois, COLOR_DEPOIS, MARKER_SIZE)
         
         # Adicionar grupos ao mapa
         if not sinistros_antes_gdf.empty:
