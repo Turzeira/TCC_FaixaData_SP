@@ -265,15 +265,43 @@ def create_sinistros_tipo_vitima_chart(gdf_sinistros):
     # Contar por tipo de vítima (com cache)
     tipo_vitima_counts = _compute_tipo_vitima_counts(gdf_sinistros, key=_build_simple_key(gdf_sinistros, ['tipo_vitima']))
     
-    # Criar o gráfico de barras
-    fig = px.bar(
-        x=tipo_vitima_counts.index,
-        y=tipo_vitima_counts.values,
-        title='Distribuição por Tipo de Vítima',
-        labels={'x': 'Tipo de Vítima', 'y': 'Número de Sinistros'},
-        color=tipo_vitima_counts.values,
-        color_continuous_scale='Blues'
-    )
+    # Obter tema atual para ajustar cores
+    try:
+        try:
+            from core.theme_manager import get_theme
+        except ImportError:
+            from app.core.theme_manager import get_theme
+        theme = get_theme()
+    except Exception:
+        theme = 'dark'
+    
+    # Escolher cores baseadas no tema
+    if theme == 'light':
+        # Cores escuras/vibrantes para tema claro - mais visíveis
+        color_scale = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf']
+        # Se houver mais categorias que cores, repetir
+        n_categories = len(tipo_vitima_counts)
+        colors = (color_scale * ((n_categories // len(color_scale)) + 1))[:n_categories]
+        
+        # Criar o gráfico de barras com cores discretas
+        fig = px.bar(
+            x=tipo_vitima_counts.index,
+            y=tipo_vitima_counts.values,
+            title='Distribuição por Tipo de Vítima',
+            labels={'x': 'Tipo de Vítima', 'y': 'Número de Sinistros'},
+            color=tipo_vitima_counts.index,
+            color_discrete_sequence=colors
+        )
+    else:
+        # Tema escuro - usar escala contínua
+        fig = px.bar(
+            x=tipo_vitima_counts.index,
+            y=tipo_vitima_counts.values,
+            title='Distribuição por Tipo de Vítima',
+            labels={'x': 'Tipo de Vítima', 'y': 'Número de Sinistros'},
+            color=tipo_vitima_counts.values,
+            color_continuous_scale='Blues'
+        )
     
     fig.update_layout(
         xaxis_title="Tipo de Vítima",

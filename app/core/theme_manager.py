@@ -406,28 +406,33 @@ def get_css_styles():
             }
             
             /* Texto placeholder do selectbox/multiselect - tema claro */
-            /* Seletores específicos para o texto "Choose an option" ou placeholder */
+            /* Usar seletores mais abrangentes para capturar o texto placeholder */
             div[data-baseweb="select"] > div > div > div > span,
             div[data-baseweb="select"] > div[aria-disabled="false"] > div > div > span,
             div[data-baseweb="select"] > div[aria-disabled="false"] > div > div > div > span,
             .stSelectbox div[data-baseweb="select"] > div > div > div > span,
             .stMultiselect div[data-baseweb="select"] > div > div > div > span,
-            div[data-baseweb="select"] span[style*="color"],
+            div[data-baseweb="select"] span,
             div[data-baseweb="select"] > div > div > span,
-            div[data-baseweb="select"] > div > div > div > span {
+            div[data-baseweb="select"] > div > div > div > span,
+            div[data-baseweb="select"] > div > div > div > div > span {
                 color: #666666 !important;
             }
             
-            /* Texto quando há seleção - usar cor normal */
-            div[data-baseweb="select"] > div[aria-disabled="false"][aria-expanded="false"] > div > div > div > span {
+            /* Texto quando há seleção - usar cor normal (sobrescrever placeholder) */
+            div[data-baseweb="select"] > div[aria-disabled="false"][aria-expanded="false"] > div > div > div > span:not(:empty),
+            div[data-baseweb="select"] > div > div > div > span:not(:empty) {
                 color: #1f1f1f !important;
             }
             
-            /* Texto placeholder específico para multiselect vazio */
-            .stMultiselect div[data-baseweb="select"] > div > div > div > span:empty,
-            .stMultiselect div[data-baseweb="select"] > div > div > div > span:not(:has-text) {
+            /* Forçar cor para todos os spans dentro do select quando vazio */
+            .stSelectbox div[data-baseweb="select"] > div:not([aria-expanded="true"]) > div > div > span,
+            .stMultiselect div[data-baseweb="select"] > div:not([aria-expanded="true"]) > div > div > span {
                 color: #666666 !important;
             }
+            
+            /* JavaScript inline para garantir que o placeholder seja visível */
+            /* Nota: Streamlit pode não executar JavaScript, mas tentamos */
             
             /* Multiselect - tema claro */
             div[data-baseweb="select"] ul {
@@ -515,6 +520,36 @@ def get_css_styles():
                 color: inherit !important;
             }
         </style>
+        <script>
+        // Forçar visibilidade do texto placeholder nos filtros - tema claro
+        (function() {
+            function updatePlaceholderColors() {
+                const selects = document.querySelectorAll('div[data-baseweb="select"]');
+                selects.forEach(select => {
+                    const spans = select.querySelectorAll('span');
+                    spans.forEach(span => {
+                        const text = span.textContent.trim();
+                        const parent = span.closest('div[data-baseweb="select"]');
+                        const hasSelection = parent && parent.querySelector('[aria-selected="true"]');
+                        
+                        // Se não houver seleção e o texto for placeholder ou vazio
+                        if (!hasSelection && (text === 'Choose an option' || text === 'Selecione' || text === '')) {
+                            span.style.color = '#666666';
+                            span.style.opacity = '1';
+                        }
+                    });
+                });
+            }
+            // Executar imediatamente e após mudanças
+            updatePlaceholderColors();
+            setTimeout(updatePlaceholderColors, 100);
+            setTimeout(updatePlaceholderColors, 500);
+            setTimeout(updatePlaceholderColors, 1000);
+            // Observar mudanças no DOM
+            const observer = new MutationObserver(updatePlaceholderColors);
+            observer.observe(document.body, { childList: true, subtree: true });
+        })();
+        </script>
         """
     else:  # dark
         return """
