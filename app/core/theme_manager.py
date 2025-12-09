@@ -232,6 +232,35 @@ def get_css_styles():
                 border-color: #e0e0e0 !important;
             }
             
+            /* Tabelas do Streamlit - garantir que fiquem claras */
+            div[data-testid="stDataFrame"] table,
+            div[data-testid="stDataFrame"] .dataframe,
+            .stDataFrame table,
+            .stDataFrame .dataframe {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            div[data-testid="stDataFrame"] table thead,
+            .stDataFrame table thead {
+                background-color: #f5f5f5 !important;
+                color: #1f1f1f !important;
+            }
+            
+            div[data-testid="stDataFrame"] table tbody tr,
+            .stDataFrame table tbody tr {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            div[data-testid="stDataFrame"] table td,
+            div[data-testid="stDataFrame"] table th,
+            .stDataFrame table td,
+            .stDataFrame table th {
+                color: #1f1f1f !important;
+                background-color: #ffffff !important;
+            }
+            
             /* Streamlit widgets - Tema Claro */
             .stSelectbox label, .stMultiselect label, .stSlider label, .stNumberInput label {
                 color: #1f1f1f !important;

@@ -87,13 +87,7 @@ def _apply_theme_to_figure(fig):
                 }
             )
             
-            # Atualizar cores de anotações se existirem
-            if hasattr(fig.layout, 'annotations') and fig.layout.annotations:
-                for annotation in fig.layout.annotations:
-                    if hasattr(annotation, 'font'):
-                        annotation.font.color = '#1f1f1f'
-                    elif hasattr(annotation, 'font'):
-                        annotation['font'] = {'color': '#1f1f1f'}
+            # Não atualizar anotações aqui - elas já são criadas com cores corretas baseadas no tema
         else:  # tema escuro
             fig.update_layout(
                 plot_bgcolor='#0e1117',  # Mesma cor do fundo da aplicação
@@ -122,13 +116,7 @@ def _apply_theme_to_figure(fig):
                 }
             )
             
-            # Atualizar cores de anotações se existirem
-            if hasattr(fig.layout, 'annotations') and fig.layout.annotations:
-                for annotation in fig.layout.annotations:
-                    if hasattr(annotation, 'font'):
-                        annotation.font.color = '#ffffff'
-                    elif hasattr(annotation, 'font'):
-                        annotation['font'] = {'color': '#ffffff'}
+            # Não atualizar anotações aqui - elas já são criadas com cores corretas baseadas no tema
         
     except Exception:
         # Se houver erro ao aplicar tema, tentar aplicar template básico
@@ -548,6 +536,23 @@ def create_top5_reduction_rigorous(pivot_data):
         textposition='auto',
     ))
     
+    # Obter cores baseadas no tema para anotações
+    try:
+        try:
+            from core.theme_manager import get_theme
+        except ImportError:
+            from app.core.theme_manager import get_theme
+        theme = get_theme()
+        if theme == 'light':
+            annotation_font_color = '#1f1f1f'
+            annotation_bg_color = 'rgba(255,255,255,0.95)'
+        else:
+            annotation_font_color = '#ffffff'
+            annotation_bg_color = 'rgba(14, 17, 23, 0.95)'
+    except Exception:
+        annotation_font_color = '#1f1f1f'
+        annotation_bg_color = 'rgba(255,255,255,0.95)'
+    
     # Adicionar anotações com métricas
     for i, (idx, faixa) in enumerate(top5_reducao.iterrows()):
         reducao_abs = int(faixa['reducao_absoluta'])
@@ -559,8 +564,8 @@ def create_top5_reduction_rigorous(pivot_data):
             y=max_val + 0.5,
             text=f"-{reducao_abs} acidentes<br>({reducao_perc}%)",
             showarrow=False,
-            font=dict(size=11, color='#2C3E50', family='Arial Black'),
-            bgcolor='rgba(255,255,255,0.95)',
+            font=dict(size=11, color=annotation_font_color, family='Arial Black'),
+            bgcolor=annotation_bg_color,
             bordercolor='#2ECC71',
             borderwidth=2
         )
@@ -638,6 +643,23 @@ def create_top5_increase_rigorous(pivot_data):
         textposition='auto',
     ))
     
+    # Obter cores baseadas no tema para anotações
+    try:
+        try:
+            from core.theme_manager import get_theme
+        except ImportError:
+            from app.core.theme_manager import get_theme
+        theme = get_theme()
+        if theme == 'light':
+            annotation_font_color = '#1f1f1f'
+            annotation_bg_color = 'rgba(255,255,255,0.95)'
+        else:
+            annotation_font_color = '#ffffff'
+            annotation_bg_color = 'rgba(14, 17, 23, 0.95)'
+    except Exception:
+        annotation_font_color = '#1f1f1f'
+        annotation_bg_color = 'rgba(255,255,255,0.95)'
+    
     # Adicionar anotações com métricas
     for i, (idx, faixa) in enumerate(top5_aumento.iterrows()):
         aumento_abs = int(faixa['aumento_absoluto'])
@@ -649,8 +671,8 @@ def create_top5_increase_rigorous(pivot_data):
             y=max_val + 0.5,
             text=f"+{aumento_abs} acidentes<br>(+{aumento_perc}%)",
             showarrow=False,
-            font=dict(size=11, color='#2C3E50', family='Arial Black'),
-            bgcolor='rgba(255,255,255,0.95)',
+            font=dict(size=11, color=annotation_font_color, family='Arial Black'),
+            bgcolor=annotation_bg_color,
             bordercolor='#E74C3C',
             borderwidth=2
         )
@@ -732,17 +754,8 @@ def create_sinistros_geographic_map(gdf_sinistros):
         )
     )
     
-    # Obter tema atual para ajustar estilo do mapa (lazy import)
-    try:
-        try:
-            from core.theme_manager import get_theme
-        except ImportError:
-            from app.core.theme_manager import get_theme
-        theme = get_theme()
-        mapbox_style = "carto-positron" if theme == 'light' else "carto-darkmatter"
-    except Exception:
-        # Fallback para tema escuro se não conseguir importar
-        mapbox_style = "carto-darkmatter"
+    # Usar estilo claro (branco/cinza) em ambos os temas
+    mapbox_style = "carto-positron"
     
     fig.update_layout(
         mapbox_style=mapbox_style,
