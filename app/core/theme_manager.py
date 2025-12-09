@@ -283,6 +283,20 @@ def get_css_styles():
                 color: #1f1f1f !important;
             }
             
+            /* Texto placeholder do selectbox/multiselect - tema claro */
+            .stSelectbox [data-baseweb="select"] > div > div > span,
+            .stMultiselect [data-baseweb="select"] > div > div > span,
+            .stSelectbox [data-baseweb="select"] span,
+            .stMultiselect [data-baseweb="select"] span {
+                color: #666666 !important;
+            }
+            
+            /* Texto quando não há seleção (placeholder) */
+            .stSelectbox [data-baseweb="select"] > div[aria-disabled="false"] > div > div > span,
+            .stMultiselect [data-baseweb="select"] > div[aria-disabled="false"] > div > div > span {
+                color: #666666 !important;
+            }
+            
             /* Inputs de texto */
             .stTextInput > div > div > input, .stNumberInput > div > div > input {
                 background-color: #ffffff !important;
@@ -389,6 +403,30 @@ def get_css_styles():
             div[data-baseweb="select"] > div {
                 background-color: #ffffff !important;
                 color: #1f1f1f !important;
+            }
+            
+            /* Texto placeholder do selectbox/multiselect - tema claro */
+            /* Seletores específicos para o texto "Choose an option" ou placeholder */
+            div[data-baseweb="select"] > div > div > div > span,
+            div[data-baseweb="select"] > div[aria-disabled="false"] > div > div > span,
+            div[data-baseweb="select"] > div[aria-disabled="false"] > div > div > div > span,
+            .stSelectbox div[data-baseweb="select"] > div > div > div > span,
+            .stMultiselect div[data-baseweb="select"] > div > div > div > span,
+            div[data-baseweb="select"] span[style*="color"],
+            div[data-baseweb="select"] > div > div > span,
+            div[data-baseweb="select"] > div > div > div > span {
+                color: #666666 !important;
+            }
+            
+            /* Texto quando há seleção - usar cor normal */
+            div[data-baseweb="select"] > div[aria-disabled="false"][aria-expanded="false"] > div > div > div > span {
+                color: #1f1f1f !important;
+            }
+            
+            /* Texto placeholder específico para multiselect vazio */
+            .stMultiselect div[data-baseweb="select"] > div > div > div > span:empty,
+            .stMultiselect div[data-baseweb="select"] > div > div > div > span:not(:has-text) {
+                color: #666666 !important;
             }
             
             /* Multiselect - tema claro */
