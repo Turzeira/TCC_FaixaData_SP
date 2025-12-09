@@ -556,6 +556,26 @@ def get_css_styles():
         """
 
 
+def get_info_box_styles():
+    """
+    Retorna estilos CSS para caixas de informação explicativas baseadas no tema atual.
+    
+    Returns:
+        dict: Dicionário com 'bg_color' e 'text_color' para caixas de informação
+    """
+    theme = get_theme()
+    if theme == 'light':
+        return {
+            'bg_color': '#f0f2f6',
+            'text_color': '#1f1f1f'
+        }
+    else:  # dark
+        return {
+            'bg_color': '#1a1d24',  # Ligeiramente mais claro que o fundo da aplicação
+            'text_color': '#ffffff'
+        }
+
+
 def render_theme_selector():
     """
     Renderiza o seletor de tema na sidebar.

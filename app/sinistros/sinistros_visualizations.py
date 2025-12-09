@@ -463,10 +463,24 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros, gdf_faixas_existente
         
         # Exibir análises se ativadas
         if st.session_state.show_detailed_analysis:
+            # Obter cores baseadas no tema
+            try:
+                try:
+                    from core.theme_manager import get_info_box_styles
+                except ImportError:
+                    from app.core.theme_manager import get_info_box_styles
+                styles = get_info_box_styles()
+                bg_color = styles['bg_color']
+                text_color = styles['text_color']
+            except Exception:
+                # Fallback
+                bg_color = '#f0f2f6'
+                text_color = '#1f1f1f'
+            
             st.markdown("### 📊 Análises Detalhadas com Critérios Rigorosos")
-            st.markdown("""
-            <div style="background-color: #f0f2f6; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
-                <p style="margin: 0; color: #333; font-size: 14px;">
+            st.markdown(f"""
+            <div style="background-color: {bg_color}; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+                <p style="margin: 0; color: {text_color}; font-size: 14px;">
                     <strong>Análises com critérios mais rigorosos:</strong><br>
                     • <strong>Top 5 Redução:</strong> Apenas faixas com mínimo de 3 acidentes antes<br>
                     • <strong>Top 5 Aumento:</strong> Apenas faixas com mínimo de 2 acidentes antes<br>
@@ -766,9 +780,24 @@ def display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado, gdf_f
     # Título explicativo para as análises detalhadas
     st.markdown("---")
     st.subheader("📈 Análises Detalhadas")
-    st.markdown("""
-    <div style="background-color: #f0f2f6; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
-        <p style="margin: 0; color: #333; font-size: 14px;">
+    
+    # Obter cores baseadas no tema
+    try:
+        try:
+            from core.theme_manager import get_info_box_styles
+        except ImportError:
+            from app.core.theme_manager import get_info_box_styles
+        styles = get_info_box_styles()
+        bg_color = styles['bg_color']
+        text_color = styles['text_color']
+    except Exception:
+        # Fallback
+        bg_color = '#f0f2f6'
+        text_color = '#1f1f1f'
+    
+    st.markdown(f"""
+    <div style="background-color: {bg_color}; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+        <p style="margin: 0; color: {text_color}; font-size: 14px;">
             <strong>Explore as análises detalhadas dos sinistros:</strong><br>
             • <strong>Gravidade:</strong> Distribuição por severidade dos acidentes<br>
             • <strong>Tipo de Vítima:</strong> Análise por categoria de vítimas<br>
@@ -866,10 +895,24 @@ def display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado, gdf_f
     
     # Exibir análise ampla se ativada
     if st.session_state.show_analise_ampla:
+        # Obter cores baseadas no tema
+        try:
+            try:
+                from core.theme_manager import get_info_box_styles
+            except ImportError:
+                from app.core.theme_manager import get_info_box_styles
+            styles = get_info_box_styles()
+            bg_color = styles['bg_color']
+            text_color = styles['text_color']
+        except Exception:
+            # Fallback
+            bg_color = '#f0f2f6'
+            text_color = '#1f1f1f'
+        
         # Texto explicativo
-        st.markdown("""
-        <div style="background-color: #f0f2f6; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
-            <p style="margin: 0; color: #333; font-size: 14px;">
+        st.markdown(f"""
+        <div style="background-color: {bg_color}; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+            <p style="margin: 0; color: {text_color}; font-size: 14px;">
                 <strong>Informações sobre esta análise:</strong><br>
                 • <strong>Período:</strong> Anos de 2019 a 2025<br>
                 • <strong>Critério:</strong> Todos os sinistros com pelo menos uma motocicleta envolvida<br>
