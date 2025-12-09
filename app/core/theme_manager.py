@@ -311,6 +311,41 @@ def get_css_styles():
                 color: #1f1f1f !important;
             }
             
+            /* Checkbox container completo - tema claro */
+            .stCheckbox > div,
+            .stCheckbox > div > div,
+            .stCheckbox > div > div > div {
+                background-color: #ffffff !important;
+            }
+            
+            /* Checkbox label e container */
+            .stCheckbox label,
+            .stCheckbox label > div {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            /* Checkbox wrapper e elementos internos */
+            .stCheckbox [data-baseweb="checkbox"],
+            .stCheckbox [data-baseweb="checkbox"] > div {
+                background-color: #ffffff !important;
+                border-color: #1f1f1f !important;
+            }
+            
+            /* Checkbox quando marcado */
+            .stCheckbox [data-baseweb="checkbox"][aria-checked="true"] {
+                background-color: #1f1f1f !important;
+            }
+            
+            /* Container do checkbox para garantir fundo branco */
+            div[data-testid="stCheckbox"] {
+                background-color: #ffffff !important;
+            }
+            
+            div[data-testid="stCheckbox"] > div {
+                background-color: #ffffff !important;
+            }
+            
             /* Linha divisória (hr) - tema claro */
             hr {
                 border-color: #e0e0e0 !important;
@@ -344,15 +379,60 @@ def get_css_styles():
                 color: #1f1f1f !important;
             }
             
-            /* Selectbox dropdown */
+            /* Selectbox dropdown - tema claro */
             div[data-baseweb="select"] > div {
                 background-color: #ffffff !important;
                 color: #1f1f1f !important;
             }
             
-            /* Multiselect */
+            /* Multiselect - tema claro */
             div[data-baseweb="select"] ul {
                 background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            /* Dropdown menus (portals/popovers) - tema claro */
+            div[data-baseweb="popover"],
+            div[data-baseweb="popover"] > div,
+            div[role="listbox"],
+            div[role="option"],
+            ul[role="listbox"],
+            li[role="option"] {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            /* Opções do dropdown quando hover - tema claro */
+            div[role="option"]:hover,
+            li[role="option"]:hover {
+                background-color: #f0f0f0 !important;
+                color: #1f1f1f !important;
+            }
+            
+            /* Selectbox e Multiselect - dropdown aberto */
+            div[data-baseweb="select"] div[data-baseweb="popover"],
+            div[data-baseweb="select"] div[data-baseweb="popover"] ul,
+            div[data-baseweb="select"] div[data-baseweb="popover"] li {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            /* Texto dentro dos dropdowns */
+            div[data-baseweb="popover"] span,
+            div[role="option"] span,
+            li[role="option"] span {
+                color: #1f1f1f !important;
+            }
+            
+            /* Container do selectbox/multiselect quando aberto */
+            .stSelectbox div[data-baseweb="popover"],
+            .stMultiselect div[data-baseweb="popover"] {
+                background-color: #ffffff !important;
+            }
+            
+            /* Itens selecionados no multiselect */
+            .stMultiselect div[data-baseweb="popover"] li[aria-selected="true"] {
+                background-color: #e3f2fd !important;
                 color: #1f1f1f !important;
             }
             
