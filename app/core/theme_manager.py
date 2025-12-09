@@ -159,6 +159,39 @@ def get_css_styles():
                 background-color: #d0d0d0 !important;
             }
             
+            /* Botões na área principal - tema claro */
+            button[kind="primary"], button[kind="secondary"], 
+            .stButton > button, 
+            button[data-testid="baseButton-secondary"],
+            button[data-testid="baseButton-primary"],
+            div[data-testid="stButton"] > button,
+            .element-container button {
+                background-color: #f0f2f6 !important;
+                color: #1f1f1f !important;
+                border: 1px solid #d0d0d0 !important;
+            }
+            
+            button[kind="primary"]:hover, button[kind="secondary"]:hover,
+            .stButton > button:hover,
+            div[data-testid="stButton"] > button:hover,
+            .element-container button:hover {
+                background-color: #e0e0e0 !important;
+                border-color: #b0b0b0 !important;
+            }
+            
+            /* Download buttons */
+            .stDownloadButton > button,
+            div[data-testid="stDownloadButton"] > button {
+                background-color: #f0f2f6 !important;
+                color: #1f1f1f !important;
+                border: 1px solid #d0d0d0 !important;
+            }
+            
+            .stDownloadButton > button:hover,
+            div[data-testid="stDownloadButton"] > button:hover {
+                background-color: #e0e0e0 !important;
+            }
+            
             /* Métricas */
             [data-testid="stMetricValue"] {
                 color: #1f1f1f !important;
@@ -268,6 +301,39 @@ def get_css_styles():
             
             section[data-testid="stSidebar"] button:hover {
                 background-color: #3498DB !important;
+            }
+            
+            /* Botões na área principal - tema escuro */
+            button[kind="primary"], button[kind="secondary"], 
+            .stButton > button, 
+            button[data-testid="baseButton-secondary"],
+            button[data-testid="baseButton-primary"],
+            div[data-testid="stButton"] > button,
+            .element-container button {
+                background-color: #262730 !important;
+                color: #ffffff !important;
+                border: 1px solid #3a3a3a !important;
+            }
+            
+            button[kind="primary"]:hover, button[kind="secondary"]:hover,
+            .stButton > button:hover,
+            div[data-testid="stButton"] > button:hover,
+            .element-container button:hover {
+                background-color: #34495E !important;
+                border-color: #3498DB !important;
+            }
+            
+            /* Download buttons */
+            .stDownloadButton > button,
+            div[data-testid="stDownloadButton"] > button {
+                background-color: #262730 !important;
+                color: #ffffff !important;
+                border: 1px solid #3a3a3a !important;
+            }
+            
+            .stDownloadButton > button:hover,
+            div[data-testid="stDownloadButton"] > button:hover {
+                background-color: #34495E !important;
             }
             
             /* Métricas */

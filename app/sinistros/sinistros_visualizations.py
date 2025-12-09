@@ -53,20 +53,82 @@ def _apply_theme_to_figure(fig):
     
     try:
         template = get_plotly_template()
-        
-        # Aplicar apenas o template do Plotly (já tem todas as cores configuradas)
-        # O template plotly_white e plotly_dark já têm cores corretas
-        fig.update_layout(template=template)
-        
-        # Aplicar apenas ajustes específicos de layout (sem sobrescrever cores)
         layout_config = get_plotly_layout_config()
         
-        # Aplicar apenas configurações que não conflitam com o template
-        fig.update_layout(
-            xaxis=layout_config.get('xaxis', {}),
-            yaxis=layout_config.get('yaxis', {}),
-            legend=layout_config.get('legend', {})
-        )
+        # Aplicar o template primeiro (define cores base)
+        fig.update_layout(template=template)
+        
+        # Para tema claro, garantir que o fundo seja branco e texto preto
+        if template == 'plotly_white':
+            fig.update_layout(
+                plot_bgcolor='white',
+                paper_bgcolor='white',
+                font={'color': '#1f1f1f', 'family': 'Arial, sans-serif', 'size': 12},
+                title={'font': {'color': '#1f1f1f', 'size': 16}},
+                xaxis={
+                    'gridcolor': '#e0e0e0',
+                    'linecolor': '#1f1f1f',
+                    'zerolinecolor': '#e0e0e0',
+                    'title': {'font': {'color': '#1f1f1f', 'size': 14}},
+                    'tickfont': {'color': '#1f1f1f', 'size': 11}
+                },
+                yaxis={
+                    'gridcolor': '#e0e0e0',
+                    'linecolor': '#1f1f1f',
+                    'zerolinecolor': '#e0e0e0',
+                    'title': {'font': {'color': '#1f1f1f', 'size': 14}},
+                    'tickfont': {'color': '#1f1f1f', 'size': 11}
+                },
+                legend={
+                    'font': {'color': '#1f1f1f', 'size': 11},
+                    'bgcolor': 'rgba(255, 255, 255, 0.95)',
+                    'bordercolor': '#e0e0e0',
+                    'borderwidth': 1
+                }
+            )
+            
+            # Atualizar cores de anotações se existirem
+            if hasattr(fig.layout, 'annotations') and fig.layout.annotations:
+                for annotation in fig.layout.annotations:
+                    if hasattr(annotation, 'font'):
+                        annotation.font.color = '#1f1f1f'
+                    elif hasattr(annotation, 'font'):
+                        annotation['font'] = {'color': '#1f1f1f'}
+        else:  # tema escuro
+            fig.update_layout(
+                plot_bgcolor='#1e1e1e',
+                paper_bgcolor='#1e1e1e',
+                font={'color': '#ffffff', 'family': 'Arial, sans-serif', 'size': 12},
+                title={'font': {'color': '#ffffff', 'size': 16}},
+                xaxis={
+                    'gridcolor': '#3a3a3a',
+                    'linecolor': '#ffffff',
+                    'zerolinecolor': '#3a3a3a',
+                    'title': {'font': {'color': '#ffffff', 'size': 14}},
+                    'tickfont': {'color': '#ffffff', 'size': 11}
+                },
+                yaxis={
+                    'gridcolor': '#3a3a3a',
+                    'linecolor': '#ffffff',
+                    'zerolinecolor': '#3a3a3a',
+                    'title': {'font': {'color': '#ffffff', 'size': 14}},
+                    'tickfont': {'color': '#ffffff', 'size': 11}
+                },
+                legend={
+                    'font': {'color': '#ffffff', 'size': 11},
+                    'bgcolor': 'rgba(30, 30, 30, 0.95)',
+                    'bordercolor': '#3a3a3a',
+                    'borderwidth': 1
+                }
+            )
+            
+            # Atualizar cores de anotações se existirem
+            if hasattr(fig.layout, 'annotations') and fig.layout.annotations:
+                for annotation in fig.layout.annotations:
+                    if hasattr(annotation, 'font'):
+                        annotation.font.color = '#ffffff'
+                    elif hasattr(annotation, 'font'):
+                        annotation['font'] = {'color': '#ffffff'}
         
     except Exception:
         # Se houver erro ao aplicar tema, tentar aplicar template básico
