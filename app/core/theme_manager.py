@@ -139,9 +139,15 @@ def get_css_styles():
                 color: #1f1f1f !important;
             }
             
-            /* Texto */
+            /* Texto - não aplicar !important para permitir cores inline */
             p, span, div {
-                color: #1f1f1f !important;
+                color: #1f1f1f;
+            }
+            
+            /* Garantir que elementos com style inline mantenham suas cores */
+            span[style*="color:"],
+            div[style*="color:"] {
+                /* Respeitar cor inline - não sobrescrever */
             }
             
             /* Sidebar - tema claro */
@@ -445,6 +451,23 @@ def get_css_styles():
             .element-container label, .stMarkdown, .stText {
                 color: #1f1f1f !important;
             }
+            
+            /* Proteger cores da legenda - tema claro */
+            /* Garantir que spans com cores específicas da legenda mantenham suas cores */
+            span[style*="#4169E1"],
+            span[style*="#79BFD9"],
+            span[style*="#C42C1A"],
+            span[style*="#2E9431"] {
+                /* Não sobrescrever - deixar a cor inline fazer o trabalho */
+            }
+            
+            /* Garantir que divs com cores específicas não sejam afetadas */
+            div[style*="#4169E1"],
+            div[style*="#79BFD9"],
+            div[style*="#C42C1A"],
+            div[style*="#2E9431"] {
+                /* Não sobrescrever - deixar a cor inline fazer o trabalho */
+            }
         </style>
         """
     else:  # dark
@@ -464,9 +487,15 @@ def get_css_styles():
                 color: #ffffff !important;
             }
             
-            /* Texto */
+            /* Texto - não aplicar !important para permitir cores inline */
             p, span, div {
-                color: #ffffff !important;
+                color: #ffffff;
+            }
+            
+            /* Garantir que elementos com style inline mantenham suas cores */
+            span[style*="color:"],
+            div[style*="color:"] {
+                /* Respeitar cor inline - não sobrescrever */
             }
             
             /* Sidebar - tema escuro */
@@ -660,6 +689,23 @@ def get_css_styles():
             /* Texto geral dos widgets */
             .element-container label, .stMarkdown, .stText {
                 color: #ffffff !important;
+            }
+            
+            /* Proteger cores da legenda - tema escuro */
+            /* Garantir que spans com cores específicas da legenda mantenham suas cores */
+            span[style*="#4169E1"],
+            span[style*="#79BFD9"],
+            span[style*="#C42C1A"],
+            span[style*="#2E9431"] {
+                /* Não sobrescrever - deixar a cor inline fazer o trabalho */
+            }
+            
+            /* Garantir que divs com cores específicas não sejam afetadas */
+            div[style*="#4169E1"],
+            div[style*="#79BFD9"],
+            div[style*="#C42C1A"],
+            div[style*="#2E9431"] {
+                /* Não sobrescrever - deixar a cor inline fazer o trabalho */
             }
         </style>
         """
