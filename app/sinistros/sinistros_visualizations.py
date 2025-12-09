@@ -53,16 +53,28 @@ def _apply_theme_to_figure(fig):
     
     try:
         template = get_plotly_template()
-        layout_config = get_plotly_layout_config()
         
-        # Aplicar template
+        # Aplicar apenas o template do Plotly (já tem todas as cores configuradas)
+        # O template plotly_white e plotly_dark já têm cores corretas
         fig.update_layout(template=template)
         
-        # Aplicar configurações de layout adicionais
-        fig.update_layout(**layout_config)
+        # Aplicar apenas ajustes específicos de layout (sem sobrescrever cores)
+        layout_config = get_plotly_layout_config()
+        
+        # Aplicar apenas configurações que não conflitam com o template
+        fig.update_layout(
+            xaxis=layout_config.get('xaxis', {}),
+            yaxis=layout_config.get('yaxis', {}),
+            legend=layout_config.get('legend', {})
+        )
+        
     except Exception:
-        # Se houver erro ao aplicar tema, retornar figura sem modificações
-        pass
+        # Se houver erro ao aplicar tema, tentar aplicar template básico
+        try:
+            # Fallback: aplicar template básico
+            fig.update_layout(template='plotly_white')
+        except:
+            pass
     
     return fig
 

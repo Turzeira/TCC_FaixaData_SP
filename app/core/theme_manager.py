@@ -61,34 +61,54 @@ def get_plotly_layout_config():
     
     if theme == 'light':
         return {
-            'plot_bgcolor': 'white',
-            'paper_bgcolor': 'white',
-            'font': {'color': '#1f1f1f'},
+            'plot_bgcolor': 'rgba(255, 255, 255, 1)',
+            'paper_bgcolor': 'rgba(255, 255, 255, 1)',
+            'font': {'color': '#1f1f1f', 'family': 'Arial, sans-serif'},
+            'title': {'font': {'color': '#1f1f1f'}},
             'xaxis': {
                 'gridcolor': '#e0e0e0',
                 'linecolor': '#1f1f1f',
-                'zerolinecolor': '#e0e0e0'
+                'zerolinecolor': '#e0e0e0',
+                'title': {'font': {'color': '#1f1f1f'}},
+                'tickfont': {'color': '#1f1f1f'}
             },
             'yaxis': {
                 'gridcolor': '#e0e0e0',
                 'linecolor': '#1f1f1f',
-                'zerolinecolor': '#e0e0e0'
+                'zerolinecolor': '#e0e0e0',
+                'title': {'font': {'color': '#1f1f1f'}},
+                'tickfont': {'color': '#1f1f1f'}
+            },
+            'legend': {
+                'font': {'color': '#1f1f1f'},
+                'bgcolor': 'rgba(255, 255, 255, 0.8)',
+                'bordercolor': '#e0e0e0'
             }
         }
     else:  # dark
         return {
-            'plot_bgcolor': '#1e1e1e',
-            'paper_bgcolor': '#1e1e1e',
-            'font': {'color': '#ffffff'},
+            'plot_bgcolor': 'rgba(30, 30, 30, 1)',
+            'paper_bgcolor': 'rgba(30, 30, 30, 1)',
+            'font': {'color': '#ffffff', 'family': 'Arial, sans-serif'},
+            'title': {'font': {'color': '#ffffff'}},
             'xaxis': {
                 'gridcolor': '#3a3a3a',
                 'linecolor': '#ffffff',
-                'zerolinecolor': '#3a3a3a'
+                'zerolinecolor': '#3a3a3a',
+                'title': {'font': {'color': '#ffffff'}},
+                'tickfont': {'color': '#ffffff'}
             },
             'yaxis': {
                 'gridcolor': '#3a3a3a',
                 'linecolor': '#ffffff',
-                'zerolinecolor': '#3a3a3a'
+                'zerolinecolor': '#3a3a3a',
+                'title': {'font': {'color': '#ffffff'}},
+                'tickfont': {'color': '#ffffff'}
+            },
+            'legend': {
+                'font': {'color': '#ffffff'},
+                'bgcolor': 'rgba(30, 30, 30, 0.8)',
+                'bordercolor': '#3a3a3a'
             }
         }
 
@@ -153,8 +173,62 @@ def get_css_styles():
                 background-color: #ffffff !important;
             }
             
-            /* Streamlit widgets */
-            .stSelectbox label, .stMultiselect label, .stSlider label {
+            /* Streamlit widgets - Tema Claro */
+            .stSelectbox label, .stMultiselect label, .stSlider label, .stNumberInput label {
+                color: #1f1f1f !important;
+            }
+            
+            /* Selectbox e Multiselect */
+            .stSelectbox > div > div, .stMultiselect > div > div {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            .stSelectbox [data-baseweb="select"], .stMultiselect [data-baseweb="select"] {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            /* Inputs de texto */
+            .stTextInput > div > div > input, .stNumberInput > div > div > input {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            /* Checkbox */
+            .stCheckbox label {
+                color: #1f1f1f !important;
+            }
+            
+            /* Radio buttons */
+            .stRadio label {
+                color: #1f1f1f !important;
+            }
+            
+            /* Date input */
+            .stDateInput label {
+                color: #1f1f1f !important;
+            }
+            
+            /* Selectbox dropdown */
+            div[data-baseweb="select"] > div {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            /* Multiselect */
+            div[data-baseweb="select"] ul {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            /* Slider */
+            .stSlider > div > div {
+                color: #1f1f1f !important;
+            }
+            
+            /* Texto geral dos widgets */
+            .element-container label, .stMarkdown, .stText {
                 color: #1f1f1f !important;
             }
         </style>
@@ -210,8 +284,62 @@ def get_css_styles():
                 background-color: #1e1e1e !important;
             }
             
-            /* Streamlit widgets */
-            .stSelectbox label, .stMultiselect label, .stSlider label {
+            /* Streamlit widgets - Tema Escuro */
+            .stSelectbox label, .stMultiselect label, .stSlider label, .stNumberInput label {
+                color: #ffffff !important;
+            }
+            
+            /* Selectbox e Multiselect */
+            .stSelectbox > div > div, .stMultiselect > div > div {
+                background-color: #262730 !important;
+                color: #ffffff !important;
+            }
+            
+            .stSelectbox [data-baseweb="select"], .stMultiselect [data-baseweb="select"] {
+                background-color: #262730 !important;
+                color: #ffffff !important;
+            }
+            
+            /* Inputs de texto */
+            .stTextInput > div > div > input, .stNumberInput > div > div > input {
+                background-color: #262730 !important;
+                color: #ffffff !important;
+            }
+            
+            /* Checkbox */
+            .stCheckbox label {
+                color: #ffffff !important;
+            }
+            
+            /* Radio buttons */
+            .stRadio label {
+                color: #ffffff !important;
+            }
+            
+            /* Date input */
+            .stDateInput label {
+                color: #ffffff !important;
+            }
+            
+            /* Selectbox dropdown */
+            div[data-baseweb="select"] > div {
+                background-color: #262730 !important;
+                color: #ffffff !important;
+            }
+            
+            /* Multiselect */
+            div[data-baseweb="select"] ul {
+                background-color: #262730 !important;
+                color: #ffffff !important;
+            }
+            
+            /* Slider */
+            .stSlider > div > div {
+                color: #ffffff !important;
+            }
+            
+            /* Texto geral dos widgets */
+            .element-container label, .stMarkdown, .stText {
                 color: #ffffff !important;
             }
         </style>
