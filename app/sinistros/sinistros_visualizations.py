@@ -265,7 +265,7 @@ def create_sinistros_tipo_vitima_chart(gdf_sinistros):
     # Contar por tipo de vítima (com cache)
     tipo_vitima_counts = _compute_tipo_vitima_counts(gdf_sinistros, key=_build_simple_key(gdf_sinistros, ['tipo_vitima']))
     
-    # Obter tema atual para ajustar cores
+    # Obter tema atual para ajustar cores e textos
     try:
         try:
             from core.theme_manager import get_theme
@@ -275,32 +275,65 @@ def create_sinistros_tipo_vitima_chart(gdf_sinistros):
     except Exception:
         theme = 'dark'
     
-    # Escolher cores baseadas no tema
-    if theme == 'light':
-        # Cores escuras/vibrantes para tema claro - mais visíveis
-        color_scale = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf']
-        # Se houver mais categorias que cores, repetir
-        n_categories = len(tipo_vitima_counts)
-        colors = (color_scale * ((n_categories // len(color_scale)) + 1))[:n_categories]
+    # Calcular total para porcentagens
+    total_sinistros = tipo_vitima_counts.sum()
+    
+    # Criar escala de azuis do escuro ao claro (visível no tema claro)
+    # Do azul escuro (#003366) ao azul médio-claro (#4A90E2)
+    n_categories = len(tipo_vitima_counts)
+    
+    # Gerar escala de azuis personalizada
+    # Cores: do azul muito escuro ao azul médio-claro (mas não muito claro para ser visível)
+    blue_colors = []
+    if n_categories > 1:
+        # Interpolar entre azul escuro e azul médio-claro
+        start_blue = [0, 51, 102]  # #003366 - azul escuro
+        end_blue = [74, 144, 226]  # #4A90E2 - azul médio-claro (visível no tema claro)
         
-        # Criar o gráfico de barras com cores discretas
-        fig = px.bar(
-            x=tipo_vitima_counts.index,
-            y=tipo_vitima_counts.values,
-            title='Distribuição por Tipo de Vítima',
-            labels={'x': 'Tipo de Vítima', 'y': 'Número de Sinistros'},
-            color=tipo_vitima_counts.index,
-            color_discrete_sequence=colors
-        )
+        for i in range(n_categories):
+            ratio = i / (n_categories - 1) if n_categories > 1 else 0
+            r = int(start_blue[0] + (end_blue[0] - start_blue[0]) * ratio)
+            g = int(start_blue[1] + (end_blue[1] - start_blue[1]) * ratio)
+            b = int(start_blue[2] + (end_blue[2] - start_blue[2]) * ratio)
+            blue_colors.append(f'rgb({r}, {g}, {b})')
     else:
-        # Tema escuro - usar escala contínua
-        fig = px.bar(
-            x=tipo_vitima_counts.index,
-            y=tipo_vitima_counts.values,
-            title='Distribuição por Tipo de Vítima',
-            labels={'x': 'Tipo de Vítima', 'y': 'Número de Sinistros'},
-            color=tipo_vitima_counts.values,
-            color_continuous_scale='Blues'
+        blue_colors = ['rgb(0, 51, 102)']  # Azul escuro padrão
+    
+    # Criar o gráfico de barras com cores discretas em tons de azul
+    fig = px.bar(
+        x=tipo_vitima_counts.index,
+        y=tipo_vitima_counts.values,
+        title='Distribuição por Tipo de Vítima',
+        labels={'x': 'Tipo de Vítima', 'y': 'Número de Sinistros'},
+        color=tipo_vitima_counts.index,
+        color_discrete_sequence=blue_colors
+    )
+    
+    # Adicionar anotações com valores absolutos e porcentagens em cima de cada barra
+    # Obter cor do texto baseada no tema
+    text_color = '#1f1f1f' if theme == 'light' else '#ffffff'
+    bg_color = 'rgba(255, 255, 255, 0.9)' if theme == 'light' else 'rgba(14, 17, 23, 0.9)'
+    
+    for i, (tipo, valor) in enumerate(tipo_vitima_counts.items()):
+        porcentagem = (valor / total_sinistros * 100) if total_sinistros > 0 else 0
+        texto_anotacao = f'{int(valor)}<br>({porcentagem:.1f}%)'
+        
+        fig.add_annotation(
+            x=tipo,
+            y=valor,
+            text=texto_anotacao,
+            showarrow=False,
+            yshift=15,  # Posicionar acima da barra
+            font=dict(
+                size=11,
+                color=text_color,
+                family='Arial, sans-serif'
+            ),
+            bgcolor=bg_color,
+            bordercolor=text_color,
+            borderwidth=1.5,
+            borderpad=5,
+            align='center'
         )
     
     fig.update_layout(
