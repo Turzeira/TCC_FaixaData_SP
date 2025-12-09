@@ -96,8 +96,8 @@ def _apply_theme_to_figure(fig):
                         annotation['font'] = {'color': '#1f1f1f'}
         else:  # tema escuro
             fig.update_layout(
-                plot_bgcolor='#1e1e1e',
-                paper_bgcolor='#1e1e1e',
+                plot_bgcolor='#0e1117',  # Mesma cor do fundo da aplicação
+                paper_bgcolor='#0e1117',  # Mesma cor do fundo da aplicação
                 font={'color': '#ffffff', 'family': 'Arial, sans-serif', 'size': 12},
                 title={'font': {'color': '#ffffff', 'size': 16}},
                 xaxis={
@@ -116,7 +116,7 @@ def _apply_theme_to_figure(fig):
                 },
                 legend={
                     'font': {'color': '#ffffff', 'size': 11},
-                    'bgcolor': 'rgba(30, 30, 30, 0.95)',
+                    'bgcolor': 'rgba(14, 17, 23, 0.95)',  # Mesma cor do fundo da aplicação com transparência
                     'bordercolor': '#3a3a3a',
                     'borderwidth': 1
                 }

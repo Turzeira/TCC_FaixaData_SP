@@ -87,8 +87,8 @@ def get_plotly_layout_config():
         }
     else:  # dark
         return {
-            'plot_bgcolor': 'rgba(30, 30, 30, 1)',
-            'paper_bgcolor': 'rgba(30, 30, 30, 1)',
+            'plot_bgcolor': '#0e1117',  # Mesma cor do fundo da aplicação
+            'paper_bgcolor': '#0e1117',  # Mesma cor do fundo da aplicação
             'font': {'color': '#ffffff', 'family': 'Arial, sans-serif'},
             'title': {'font': {'color': '#ffffff'}},
             'xaxis': {
@@ -107,7 +107,7 @@ def get_plotly_layout_config():
             },
             'legend': {
                 'font': {'color': '#ffffff'},
-                'bgcolor': 'rgba(30, 30, 30, 0.8)',
+                'bgcolor': 'rgba(14, 17, 23, 0.9)',  # Mesma cor do fundo da aplicação com transparência
                 'bordercolor': '#3a3a3a'
             }
         }
@@ -204,6 +204,32 @@ def get_css_styles():
             /* Tabelas */
             .dataframe {
                 background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            /* Tabelas do Streamlit - tema claro */
+            table {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            table thead {
+                background-color: #f5f5f5 !important;
+                color: #1f1f1f !important;
+            }
+            
+            table tbody tr {
+                background-color: #ffffff !important;
+                color: #1f1f1f !important;
+            }
+            
+            table tbody tr:nth-child(even) {
+                background-color: #f9f9f9 !important;
+            }
+            
+            table td, table th {
+                color: #1f1f1f !important;
+                border-color: #e0e0e0 !important;
             }
             
             /* Streamlit widgets - Tema Claro */
@@ -231,6 +257,52 @@ def get_css_styles():
             /* Checkbox */
             .stCheckbox label {
                 color: #1f1f1f !important;
+            }
+            
+            /* Checkbox input e label - tema claro */
+            .stCheckbox > label {
+                color: #1f1f1f !important;
+            }
+            
+            .stCheckbox > label > div[data-baseweb="checkbox"] {
+                background-color: #ffffff !important;
+            }
+            
+            /* Checkbox input específico */
+            .stCheckbox input[type="checkbox"] {
+                accent-color: #1f1f1f !important;
+            }
+            
+            /* Checkbox do Streamlit - tema claro */
+            div[data-baseweb="checkbox"] {
+                background-color: #ffffff !important;
+            }
+            
+            div[data-baseweb="checkbox"] svg {
+                color: #1f1f1f !important;
+            }
+            
+            /* Linha divisória (hr) - tema claro */
+            hr {
+                border-color: #e0e0e0 !important;
+                background-color: #e0e0e0 !important;
+                border-top: 1px solid #e0e0e0 !important;
+            }
+            
+            /* Linhas divisórias do Streamlit */
+            .stMarkdown hr, 
+            hr[data-testid="stHorizontalBlock"],
+            div[data-testid="stMarkdownContainer"] hr,
+            .element-container hr {
+                border-color: #e0e0e0 !important;
+                background-color: #e0e0e0 !important;
+                border-top: 1px solid #e0e0e0 !important;
+            }
+            
+            /* Linhas divisórias geradas por st.markdown("---") */
+            .stMarkdown hr:before,
+            .stMarkdown hr:after {
+                border-color: #e0e0e0 !important;
             }
             
             /* Radio buttons */
@@ -347,7 +419,33 @@ def get_css_styles():
             
             /* Tabelas */
             .dataframe {
-                background-color: #1e1e1e !important;
+                background-color: #0e1117 !important;  # Mesma cor do fundo da aplicação
+                color: #ffffff !important;
+            }
+            
+            /* Tabelas do Streamlit - tema escuro */
+            table {
+                background-color: #0e1117 !important;  # Mesma cor do fundo da aplicação
+                color: #ffffff !important;
+            }
+            
+            table thead {
+                background-color: #1a1d24 !important;  # Ligeiramente mais claro que o fundo
+                color: #ffffff !important;
+            }
+            
+            table tbody tr {
+                background-color: #0e1117 !important;  # Mesma cor do fundo da aplicação
+                color: #ffffff !important;
+            }
+            
+            table tbody tr:nth-child(even) {
+                background-color: #141720 !important;  # Ligeiramente mais claro que o fundo
+            }
+            
+            table td, table th {
+                color: #ffffff !important;
+                border-color: #3a3a3a !important;
             }
             
             /* Streamlit widgets - Tema Escuro */
@@ -375,6 +473,52 @@ def get_css_styles():
             /* Checkbox */
             .stCheckbox label {
                 color: #ffffff !important;
+            }
+            
+            /* Checkbox input e label - tema escuro */
+            .stCheckbox > label {
+                color: #ffffff !important;
+            }
+            
+            .stCheckbox > label > div[data-baseweb="checkbox"] {
+                background-color: #262730 !important;
+            }
+            
+            /* Checkbox input específico */
+            .stCheckbox input[type="checkbox"] {
+                accent-color: #ffffff !important;
+            }
+            
+            /* Checkbox do Streamlit - tema escuro */
+            div[data-baseweb="checkbox"] {
+                background-color: #262730 !important;
+            }
+            
+            div[data-baseweb="checkbox"] svg {
+                color: #ffffff !important;
+            }
+            
+            /* Linha divisória (hr) - tema escuro */
+            hr {
+                border-color: #3a3a3a !important;
+                background-color: #3a3a3a !important;
+                border-top: 1px solid #3a3a3a !important;
+            }
+            
+            /* Linhas divisórias do Streamlit */
+            .stMarkdown hr, 
+            hr[data-testid="stHorizontalBlock"],
+            div[data-testid="stMarkdownContainer"] hr,
+            .element-container hr {
+                border-color: #3a3a3a !important;
+                background-color: #3a3a3a !important;
+                border-top: 1px solid #3a3a3a !important;
+            }
+            
+            /* Linhas divisórias geradas por st.markdown("---") */
+            .stMarkdown hr:before,
+            .stMarkdown hr:after {
+                border-color: #3a3a3a !important;
             }
             
             /* Radio buttons */
