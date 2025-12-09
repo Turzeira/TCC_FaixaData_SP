@@ -27,23 +27,55 @@ def create_minimalist_legend(total_sinistros, sinistros_antes, sinistros_depois,
     except Exception:
         text_color = '#1f1f1f'
     
+    # CSS específico para proteger cores da legenda
+    legend_css = f"""
+    <style>
+        .legend-color-faixa-existente {{
+            color: #4169E1 !important;
+            font-weight: bold;
+            font-size: 18px;
+        }}
+        .legend-color-faixa-futura {{
+            color: #79BFD9 !important;
+            font-weight: bold;
+            font-size: 18px;
+        }}
+        .legend-color-sinistro-antes {{
+            color: #C42C1A !important;
+            font-size: 18px;
+            font-weight: bold;
+        }}
+        .legend-color-sinistro-depois {{
+            color: #2E9431 !important;
+            font-size: 18px;
+            font-weight: bold;
+        }}
+        .legend-text {{
+            color: {text_color} !important;
+        }}
+    </style>
+    """
+    
     with st.container():
+        # Injetar CSS específico
+        st.markdown(legend_css, unsafe_allow_html=True)
+        
         # Container para organizar a legenda
         col1, col2 = st.columns([1, 1])
         
         with col1:
-            st.markdown(f'<p style="color: {text_color} !important; margin: 0;"><strong>Faixas:</strong></p>', unsafe_allow_html=True)
-            st.markdown(f'<div style="color: {text_color} !important;"><span style="color: #4169E1 !important; font-weight: bold; font-size: 18px;">——</span> <span style="color: {text_color} !important;">Existentes</span></div>', unsafe_allow_html=True)
-            st.markdown(f'<div style="color: {text_color} !important;"><span style="color: #79BFD9 !important; font-weight: bold; font-size: 18px;">——</span> <span style="color: {text_color} !important;">Futuras</span> <span style="color: {text_color} !important; font-style: italic;">(necessário ativar opção no filtro)</span></div>', unsafe_allow_html=True)
+            st.markdown(f'<p class="legend-text" style="margin: 0;"><strong>Faixas:</strong></p>', unsafe_allow_html=True)
+            st.markdown(f'<div class="legend-text"><span class="legend-color-faixa-existente">——</span> <span class="legend-text">Existentes</span></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="legend-text"><span class="legend-color-faixa-futura">——</span> <span class="legend-text">Futuras</span> <span class="legend-text" style="font-style: italic;">(necessário ativar opção no filtro)</span></div>', unsafe_allow_html=True)
 
         with col2:
-            st.markdown(f'<p style="color: {text_color} !important; margin: 0;"><strong>Sinistros:</strong></p>', unsafe_allow_html=True)
-            st.markdown(f'<div style="color: {text_color} !important;"><span style="color: #C42C1A !important; font-size: 18px; font-weight: bold;">●</span> <span style="color: {text_color} !important;">Antes da Implementação</span></div>', unsafe_allow_html=True)
-            st.markdown(f'<div style="color: {text_color} !important;"><span style="color: #2E9431 !important; font-size: 18px; font-weight: bold;">●</span> <span style="color: {text_color} !important;">Depois da Implementação</span></div>', unsafe_allow_html=True)
+            st.markdown(f'<p class="legend-text" style="margin: 0;"><strong>Sinistros:</strong></p>', unsafe_allow_html=True)
+            st.markdown(f'<div class="legend-text"><span class="legend-color-sinistro-antes">●</span> <span class="legend-text">Antes da Implementação</span></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="legend-text"><span class="legend-color-sinistro-depois">●</span> <span class="legend-text">Depois da Implementação</span></div>', unsafe_allow_html=True)
         
         # Estatísticas resumidas com percentuais e diferença
         st.markdown("---")
-        st.markdown(f'<p style="color: {text_color};"><strong>📊 Total:</strong> {total_sinistros} sinistros</p>', unsafe_allow_html=True)
+        st.markdown(f'<p class="legend-text"><strong>📊 Total:</strong> {total_sinistros} sinistros</p>', unsafe_allow_html=True)
         
         if total_sinistros > 0:
             # Calcular percentuais
@@ -58,13 +90,13 @@ def create_minimalist_legend(total_sinistros, sinistros_antes, sinistros_depois,
             sinal_diferenca = "+" if diferenca >= 0 else ""
             sinal_perc = "+" if perc_diferenca >= 0 else ""
             
-            st.markdown(f'<p style="color: {text_color};"><strong>📈 Antes:</strong> {sinistros_antes} ({perc_antes:.0f}%) | <strong>📉 Depois:</strong> {sinistros_depois} ({perc_depois:.0f}%) | <strong>Diferença:</strong> {sinal_diferenca}{diferenca} ({sinal_perc}{perc_diferenca:.0f}%)</p>', unsafe_allow_html=True)
+            st.markdown(f'<p class="legend-text"><strong>📈 Antes:</strong> {sinistros_antes} ({perc_antes:.0f}%) | <strong>📉 Depois:</strong> {sinistros_depois} ({perc_depois:.0f}%) | <strong>Diferença:</strong> {sinal_diferenca}{diferenca} ({sinal_perc}{perc_diferenca:.0f}%)</p>', unsafe_allow_html=True)
         else:
-            st.markdown(f'<p style="color: {text_color};"><strong>📈 Antes:</strong> {sinistros_antes} | <strong>📉 Depois:</strong> {sinistros_depois}</p>', unsafe_allow_html=True)
+            st.markdown(f'<p class="legend-text"><strong>📈 Antes:</strong> {sinistros_antes} | <strong>📉 Depois:</strong> {sinistros_depois}</p>', unsafe_allow_html=True)
         
         # Exibir raio de atribuição se disponível (depois das estatísticas)
         if raio_atribuicao:
-            st.markdown(f'<p style="color: {text_color};"><strong>📏 Raio de Atribuição:</strong> {raio_atribuicao}</p>', unsafe_allow_html=True)
+            st.markdown(f'<p class="legend-text"><strong>📏 Raio de Atribuição:</strong> {raio_atribuicao}</p>', unsafe_allow_html=True)
 
 
 def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_future_checkbox, aggregated_existing,

@@ -453,20 +453,28 @@ def get_css_styles():
             }
             
             /* Proteger cores da legenda - tema claro */
-            /* Garantir que spans com cores específicas da legenda mantenham suas cores */
-            span[style*="#4169E1"],
-            span[style*="#79BFD9"],
-            span[style*="#C42C1A"],
-            span[style*="#2E9431"] {
-                /* Não sobrescrever - deixar a cor inline fazer o trabalho */
+            /* Forçar cores específicas da legenda com especificidade máxima */
+            .stMarkdown span[style*="#4169E1"],
+            .stMarkdown span[style*="#79BFD9"],
+            .stMarkdown span[style*="#C42C1A"],
+            .stMarkdown span[style*="#2E9431"],
+            div[data-testid="stMarkdownContainer"] span[style*="#4169E1"],
+            div[data-testid="stMarkdownContainer"] span[style*="#79BFD9"],
+            div[data-testid="stMarkdownContainer"] span[style*="#C42C1A"],
+            div[data-testid="stMarkdownContainer"] span[style*="#2E9431"],
+            .element-container span[style*="#4169E1"],
+            .element-container span[style*="#79BFD9"],
+            .element-container span[style*="#C42C1A"],
+            .element-container span[style*="#2E9431"] {
+                /* Não aplicar cor global - manter cor inline */
             }
             
-            /* Garantir que divs com cores específicas não sejam afetadas */
-            div[style*="#4169E1"],
-            div[style*="#79BFD9"],
-            div[style*="#C42C1A"],
-            div[style*="#2E9431"] {
-                /* Não sobrescrever - deixar a cor inline fazer o trabalho */
+            /* Proteger cores usando seletores de atributo mais específicos */
+            span[style*="color: #4169E1"],
+            span[style*="color: #79BFD9"],
+            span[style*="color: #C42C1A"],
+            span[style*="color: #2E9431"] {
+                color: inherit !important;
             }
         </style>
         """
@@ -692,20 +700,28 @@ def get_css_styles():
             }
             
             /* Proteger cores da legenda - tema escuro */
-            /* Garantir que spans com cores específicas da legenda mantenham suas cores */
-            span[style*="#4169E1"],
-            span[style*="#79BFD9"],
-            span[style*="#C42C1A"],
-            span[style*="#2E9431"] {
-                /* Não sobrescrever - deixar a cor inline fazer o trabalho */
+            /* Forçar cores específicas da legenda com especificidade máxima */
+            .stMarkdown span[style*="#4169E1"],
+            .stMarkdown span[style*="#79BFD9"],
+            .stMarkdown span[style*="#C42C1A"],
+            .stMarkdown span[style*="#2E9431"],
+            div[data-testid="stMarkdownContainer"] span[style*="#4169E1"],
+            div[data-testid="stMarkdownContainer"] span[style*="#79BFD9"],
+            div[data-testid="stMarkdownContainer"] span[style*="#C42C1A"],
+            div[data-testid="stMarkdownContainer"] span[style*="#2E9431"],
+            .element-container span[style*="#4169E1"],
+            .element-container span[style*="#79BFD9"],
+            .element-container span[style*="#C42C1A"],
+            .element-container span[style*="#2E9431"] {
+                /* Não aplicar cor global - manter cor inline */
             }
             
-            /* Garantir que divs com cores específicas não sejam afetadas */
-            div[style*="#4169E1"],
-            div[style*="#79BFD9"],
-            div[style*="#C42C1A"],
-            div[style*="#2E9431"] {
-                /* Não sobrescrever - deixar a cor inline fazer o trabalho */
+            /* Proteger cores usando seletores de atributo mais específicos */
+            span[style*="color: #4169E1"],
+            span[style*="color: #79BFD9"],
+            span[style*="color: #C42C1A"],
+            span[style*="color: #2E9431"] {
+                color: inherit !important;
             }
         </style>
         """
