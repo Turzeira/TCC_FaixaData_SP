@@ -28,9 +28,11 @@ from sinistros import (
 try:
     # Quando executado como pacote (ex.: streamlit run app/main.py)
     from .performance_monitor import get_performance_monitor
+    from .theme_manager import init_theme, get_css_styles, render_theme_selector
 except ImportError:
     # Quando executado diretamente (ex.: streamlit run app/core/app.py)
     from core.performance_monitor import get_performance_monitor
+    from core.theme_manager import init_theme, get_css_styles, render_theme_selector
 
 
 
@@ -42,36 +44,11 @@ st.set_page_config(
     menu_items={}  # Remover itens do menu
 )
 
-# Estilizar o menu lateral
-st.markdown("""
-    <style>
-        /* Estilo do menu lateral */
-        section[data-testid="stSidebar"] {
-            background-color: #2C3E50;
-        }
-        section[data-testid="stSidebar"] button {
-            background-color: #34495E !important;
-            color: white !important;
-            border: none !important;
-            border-radius: 5px !important;
-            padding: 10px 15px !important;
-            margin: 5px 0 !important;
-            width: 100% !important;
-            text-align: left !important;
-            transition: all 0.3s ease !important;
-        }
-        section[data-testid="stSidebar"] button:hover {
-            background-color: #3498DB !important;
-        }
-        /* Esconder elementos desnecessários */
-        div[data-testid="stSidebarNav"] {
-            display: none !important;
-        }
-        div[data-testid="stSidebarContent"] {
-            padding: 20px !important;
-        }
-    </style>
-""", unsafe_allow_html=True)
+# Inicializar tema
+init_theme()
+
+# Aplicar estilos CSS baseados no tema
+st.markdown(get_css_styles(), unsafe_allow_html=True)
 
 # Caminhos base para os dados geográficos
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))  # Subir 3 níveis: app/core -> app -> raiz
@@ -90,6 +67,9 @@ def main():
         if st.button("🏠 Página Principal"):
             st.session_state.sidebar_state = "collapsed"
             st.switch_page("app.py")
+        
+        # Seletor de tema
+        render_theme_selector()
         
         # Informações sobre cache e performance
         st.markdown("---")
@@ -155,8 +135,17 @@ def main():
     # Inicializar variáveis de sinistros
     gdf_sinistros_filtrados = pd.DataFrame()
 
-    # Layout principal - título centralizado
-    st.markdown("""
+    # Layout principal - título centralizado (com tema)
+    try:
+        from core.theme_manager import get_theme
+    except ImportError:
+        from app.core.theme_manager import get_theme
+    
+    theme = get_theme()
+    title_color = "#1f1f1f" if theme == 'light' else "#ffffff"
+    text_shadow = "none" if theme == 'light' else "1px 1px 2px rgba(0,0,0,0.5)"
+    
+    st.markdown(f"""
     <div style="
         text-align: center; 
         margin: 10px 0;
@@ -167,11 +156,11 @@ def main():
         justify-content: center;
     ">
         <h1 style="
-            color: white;
+            color: {title_color};
             font-size: 2.4rem;
             font-weight: 700;
             margin: 0;
-            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            text-shadow: {text_shadow};
             text-align: center;
             width: 100%;
         ">

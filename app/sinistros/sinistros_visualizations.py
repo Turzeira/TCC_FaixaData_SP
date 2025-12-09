@@ -11,6 +11,32 @@ import os
 import uuid
 import numpy as np
 
+# Importar gerenciador de tema
+try:
+    from core.theme_manager import get_plotly_template, get_plotly_layout_config
+except ImportError:
+    from app.core.theme_manager import get_plotly_template, get_plotly_layout_config
+
+
+# --- Função auxiliar para aplicar tema aos gráficos ---
+def _apply_theme_to_figure(fig):
+    """
+    Aplica o tema atual aos gráficos Plotly.
+    
+    Args:
+        fig: Figura do Plotly
+    """
+    template = get_plotly_template()
+    layout_config = get_plotly_layout_config()
+    
+    # Aplicar template
+    fig.update_layout(template=template)
+    
+    # Aplicar configurações de layout adicionais
+    fig.update_layout(**layout_config)
+    
+    return fig
+
 
 # --- Funções utilitárias com cache para reduzir recomputações ---
 def _build_simple_key(df: pd.DataFrame | None, cols: list[str] | None = None) -> tuple:
@@ -106,6 +132,9 @@ def create_sinistros_timeline_chart(gdf_sinistros):
         height=400
     )
     
+    # Aplicar tema
+    fig = _apply_theme_to_figure(fig)
+    
     st.plotly_chart(fig, width='stretch')
 
 def create_sinistros_gravidade_chart(gdf_sinistros):
@@ -128,6 +157,9 @@ def create_sinistros_gravidade_chart(gdf_sinistros):
     )
     
     fig.update_traces(textposition='inside', textinfo='percent+label')
+    
+    # Aplicar tema
+    fig = _apply_theme_to_figure(fig)
     
     st.plotly_chart(fig, width='stretch')
 
@@ -158,6 +190,9 @@ def create_sinistros_tipo_vitima_chart(gdf_sinistros):
         height=400,
         showlegend=False
     )
+    
+    # Aplicar tema
+    fig = _apply_theme_to_figure(fig)
     
     st.plotly_chart(fig, width='stretch')
 
@@ -222,6 +257,9 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros, gdf_faixas_existente
         barmode='group',
         height=500
     )
+    
+    # Aplicar tema
+    fig = _apply_theme_to_figure(fig)
     
     st.plotly_chart(fig, width='stretch')
     
@@ -421,6 +459,9 @@ def create_top5_reduction_rigorous(pivot_data):
         xaxis=dict(tickangle=-45)
     )
     
+    # Aplicar tema
+    fig = _apply_theme_to_figure(fig)
+    
     st.plotly_chart(fig, width='stretch')
 
 def create_top5_increase_rigorous(pivot_data):
@@ -508,6 +549,9 @@ def create_top5_increase_rigorous(pivot_data):
         xaxis=dict(tickangle=-45)
     )
     
+    # Aplicar tema
+    fig = _apply_theme_to_figure(fig)
+    
     st.plotly_chart(fig, width='stretch')
 
 def create_sinistros_heatmap(gdf_sinistros):
@@ -533,6 +577,9 @@ def create_sinistros_heatmap(gdf_sinistros):
     )
     
     fig.update_layout(height=600)
+    
+    # Aplicar tema
+    fig = _apply_theme_to_figure(fig)
     
     st.plotly_chart(fig, width='stretch')
 
@@ -568,8 +615,17 @@ def create_sinistros_geographic_map(gdf_sinistros):
         )
     )
     
+    # Obter tema atual para ajustar estilo do mapa
+    try:
+        from core.theme_manager import get_theme
+    except ImportError:
+        from app.core.theme_manager import get_theme
+    
+    theme = get_theme()
+    mapbox_style = "carto-positron" if theme == 'light' else "carto-darkmatter"
+    
     fig.update_layout(
-        mapbox_style="carto-positron",  # Base OSM em tom cinza
+        mapbox_style=mapbox_style,
         height=600,
         showlegend=True,
         mapbox=dict(
@@ -581,6 +637,9 @@ def create_sinistros_geographic_map(gdf_sinistros):
         plot_bgcolor='rgba(0,0,0,0)',  # Fundo transparente
         paper_bgcolor='rgba(0,0,0,0)'  # Fundo transparente
     )
+    
+    # Aplicar tema
+    fig = _apply_theme_to_figure(fig)
     
     st.plotly_chart(fig, width='stretch')
 
@@ -853,6 +912,9 @@ def create_interactive_charts(df_filtrado):
         showlegend=False
     )
     
+    # Aplicar tema
+    fig = _apply_theme_to_figure(fig)
+    
     st.plotly_chart(fig, use_container_width=True)
     
 
@@ -992,6 +1054,9 @@ def create_sinistros_por_ano_chart():
         xaxis=dict(tickmode='linear', dtick=1)
     )
     
+    # Aplicar tema
+    fig = _apply_theme_to_figure(fig)
+    
     # Adicionar anotação com total
     total_acidentes = sum(acidentes)
     
@@ -1059,6 +1124,9 @@ def create_sinistros_por_regiao_chart():
     fig1.update_yaxes(title_text="Número de Acidentes", row=1, col=1)
     fig1.update_yaxes(title_text="População (milhões)", row=1, col=2)
     
+    # Aplicar tema
+    fig1 = _apply_theme_to_figure(fig1)
+    
     st.plotly_chart(fig1, width='stretch')
     
     # 2. GRÁFICO PRINCIPAL: Taxa por 10k habitantes
@@ -1085,6 +1153,9 @@ def create_sinistros_por_regiao_chart():
         showlegend=False,
         xaxis=dict(tickangle=-45)
     )
+    
+    # Aplicar tema
+    fig2 = _apply_theme_to_figure(fig2)
     
     st.plotly_chart(fig2, width='stretch')
     
