@@ -11,12 +11,6 @@ import os
 import uuid
 import numpy as np
 
-# Importar gerenciador de tema
-try:
-    from core.theme_manager import get_plotly_template, get_plotly_layout_config
-except ImportError:
-    from app.core.theme_manager import get_plotly_template, get_plotly_layout_config
-
 
 # --- Função auxiliar para aplicar tema aos gráficos ---
 def _apply_theme_to_figure(fig):
@@ -26,14 +20,49 @@ def _apply_theme_to_figure(fig):
     Args:
         fig: Figura do Plotly
     """
-    template = get_plotly_template()
-    layout_config = get_plotly_layout_config()
+    # Lazy import para evitar import circular
+    try:
+        import sys
+        import importlib.util
+        
+        # Tentar importar diretamente o módulo sem passar pelo __init__.py
+        if 'core.theme_manager' not in sys.modules:
+            # Importar diretamente o arquivo
+            current_dir = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+            theme_manager_path = os.path.join(current_dir, 'app', 'core', 'theme_manager.py')
+            
+            if os.path.exists(theme_manager_path):
+                spec = importlib.util.spec_from_file_location("theme_manager", theme_manager_path)
+                theme_manager = importlib.util.module_from_spec(spec)
+                sys.modules['core.theme_manager'] = theme_manager
+                spec.loader.exec_module(theme_manager)
+                get_plotly_template = theme_manager.get_plotly_template
+                get_plotly_layout_config = theme_manager.get_plotly_layout_config
+            else:
+                # Fallback: tentar importação normal
+                from core.theme_manager import get_plotly_template, get_plotly_layout_config
+        else:
+            from core.theme_manager import get_plotly_template, get_plotly_layout_config
+    except Exception:
+        try:
+            # Tentar importação alternativa
+            from app.core.theme_manager import get_plotly_template, get_plotly_layout_config
+        except Exception:
+            # Fallback: retornar figura sem tema se não conseguir importar
+            return fig
     
-    # Aplicar template
-    fig.update_layout(template=template)
-    
-    # Aplicar configurações de layout adicionais
-    fig.update_layout(**layout_config)
+    try:
+        template = get_plotly_template()
+        layout_config = get_plotly_layout_config()
+        
+        # Aplicar template
+        fig.update_layout(template=template)
+        
+        # Aplicar configurações de layout adicionais
+        fig.update_layout(**layout_config)
+    except Exception:
+        # Se houver erro ao aplicar tema, retornar figura sem modificações
+        pass
     
     return fig
 
@@ -615,14 +644,17 @@ def create_sinistros_geographic_map(gdf_sinistros):
         )
     )
     
-    # Obter tema atual para ajustar estilo do mapa
+    # Obter tema atual para ajustar estilo do mapa (lazy import)
     try:
-        from core.theme_manager import get_theme
-    except ImportError:
-        from app.core.theme_manager import get_theme
-    
-    theme = get_theme()
-    mapbox_style = "carto-positron" if theme == 'light' else "carto-darkmatter"
+        try:
+            from core.theme_manager import get_theme
+        except ImportError:
+            from app.core.theme_manager import get_theme
+        theme = get_theme()
+        mapbox_style = "carto-positron" if theme == 'light' else "carto-darkmatter"
+    except Exception:
+        # Fallback para tema escuro se não conseguir importar
+        mapbox_style = "carto-darkmatter"
     
     fig.update_layout(
         mapbox_style=mapbox_style,
