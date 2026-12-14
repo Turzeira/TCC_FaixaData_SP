@@ -12,7 +12,7 @@ from tqdm import tqdm
 logger = get_logger(__name__)
 
 # Inicializa cliente ORS
-client = Client(key='REDACTED_API_KEY')
+client = Client(key=os.environ["OPENROUTESERVICE_API_KEY"])
 
 # Caminhos
 input_dir = '../data/processed'

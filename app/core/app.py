@@ -13,14 +13,14 @@ parent_dir = os.path.dirname(current_dir)
 if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
 
-from faixas import (
+from app.faixas import (
     load_geodataframes, preprocess_existing_data, preprocess_future_data, aggregate_extensions,
     setup_sidebar_filters, filter_geodataframes, display_summaries, export_shapefile
 )
-from mapa import (
+from app.mapa import (
     create_and_display_map, get_map_state_manager, create_map_data_dict
 )
-from sinistros import (
+from app.sinistros import (
     load_sinistros_data, preprocess_sinistros_data, apply_sinistros_filters_with_cache,
     setup_sinistros_filters, apply_sinistros_filters, display_sinistros_summary,
     display_sinistros_analytics, get_cache_manager
@@ -31,24 +31,14 @@ try:
     from .theme_manager import init_theme, get_css_styles, render_theme_selector
 except ImportError:
     # Quando executado diretamente (ex.: streamlit run app/core/app.py)
-    from core.performance_monitor import get_performance_monitor
-    from core.theme_manager import init_theme, get_css_styles, render_theme_selector
+    from app.core.performance_monitor import get_performance_monitor
+    from app.core.theme_manager import init_theme, get_css_styles, render_theme_selector
 
 
 
 # --- 1. Configurações Globais ---
 # Definir configurações iniciais da página
-st.set_page_config(
-    layout="wide",
-    initial_sidebar_state=st.session_state.get("sidebar_state", "collapsed"),  # Usar o estado salvo ou "collapsed" por padrão
-    menu_items={}  # Remover itens do menu
-)
 
-# Inicializar tema
-init_theme()
-
-# Aplicar estilos CSS baseados no tema
-st.markdown(get_css_styles(), unsafe_allow_html=True)
 
 # Caminhos base para os dados geográficos
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))  # Subir 3 níveis: app/core -> app -> raiz
@@ -61,12 +51,27 @@ def main():
     """
     Função principal que orquestra o fluxo da aplicação Streamlit.
     """
+    st.set_page_config(
+        layout="wide",
+        initial_sidebar_state=st.session_state.get("sidebar_state", "collapsed"),  # Usar o estado salvo ou "collapsed" por padrão
+        menu_items={}  # Remover itens do menu
+    )
+
+    # Inicializar o tema da sessao a cada execucao
+    init_theme()
+
+    # Reaplicar o CSS conforme o tema selecionado
+    st.markdown(
+        get_css_styles(),
+        unsafe_allow_html=True
+    )
+
     # Menu lateral
     with st.sidebar:
         st.title("Menu")
         if st.button("🏠 Página Principal"):
             st.session_state.sidebar_state = "collapsed"
-            st.switch_page("app.py")
+            st.rerun()
         
         # Seletor de tema
         render_theme_selector()
@@ -76,7 +81,7 @@ def main():
         st.subheader("⚡ Performance")
         
         # Mostrar informações do cache
-        from sinistros import get_cache_manager
+        from app.sinistros import get_cache_manager
         cache_manager = get_cache_manager()
         cache_info = cache_manager.get_cache_info()
         
@@ -136,10 +141,7 @@ def main():
     gdf_sinistros_filtrados = pd.DataFrame()
 
     # Layout principal - título centralizado (com tema)
-    try:
-        from core.theme_manager import get_theme
-    except ImportError:
-        from app.core.theme_manager import get_theme
+    from app.core.theme_manager import get_theme
     
     theme = get_theme()
     title_color = "#1f1f1f" if theme == 'light' else "#ffffff"
@@ -252,7 +254,7 @@ def main():
                 
                 if filtros_aplicados:
                     # Exportar apenas dados filtrados
-                    from sinistros import export_sinistros_to_csv
+                    from app.sinistros import export_sinistros_to_csv
                     csv_data = export_sinistros_to_csv(gdf_sinistros_filtrados, raio_selecionado, True)
                     filename = "sinistros_filtrados.csv"
                     st.download_button(
@@ -264,7 +266,7 @@ def main():
                     )
                 else:
                     # Exportar todos os sinistros do raio selecionado
-                    from sinistros import export_sinistros_to_csv
+                    from app.sinistros import export_sinistros_to_csv
                     csv_data = export_sinistros_to_csv(gdf_sinistros_filtrados, raio_selecionado, False)
                     filename = f"todos_sinistros_raio_{raio_selecionado}.csv"
                     st.download_button(
@@ -294,7 +296,7 @@ def main():
             sinistros_depois = 0
         
         # Criar legenda minimalista com raio de atribuição
-        from mapa import create_minimalist_legend
+        from app.mapa import create_minimalist_legend
         create_minimalist_legend(total_sinistros, sinistros_antes, sinistros_depois, raio_selecionado)
 
     # NOVA SEÇÃO: Estatísticas - separada dos filtros

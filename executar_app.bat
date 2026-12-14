@@ -1,12 +1,16 @@
 @echo off
-echo Iniciando aplicacao Streamlit...
-echo.
-echo Navegando para o diretorio do projeto...
-cd /d "C:\Users\arthu\OneDrive - Unesp\IC-TCC\Codigo\IC_Faixa_Azul_SP"
-echo.
-echo Executando aplicacao Streamlit...
-echo A aplicacao sera aberta no seu navegador automaticamente.
-echo Para parar a aplicacao, pressione Ctrl+C no terminal.
-echo.
-python -m streamlit run run_app.py
-pause
+setlocal
+
+cd /d "%~dp0"
+
+if not exist ".venv\Scripts\python.exe" (
+    echo Ambiente virtual nao encontrado.
+    echo Consulte as instrucoes de instalacao no README.
+    exit /b 1
+)
+
+echo Iniciando FaixaData...
+
+".venv\Scripts\python.exe" -m streamlit run run_app.py --server.address=127.0.0.1 --browser.gatherUsageStats=false %*
+
+exit /b %ERRORLEVEL%

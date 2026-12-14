@@ -340,24 +340,24 @@ def setup_sinistros_filters(sinistros_data, faixas_existentes):
     col_a, spacer1, col_b, spacer2, col_c, spacer3, col_d = st.columns([1, 0.2, 1, 0.2, 1, 0.2, 1])
     
     with col_a:
-        if st.button("🔄 Reset Filtros", key="reset_filtros_sinistros_btn", width='stretch'):
+        if st.button("🔄 Reset Filtros", key="reset_filtros_sinistros_btn", use_container_width=True):
                 # Marcar para reset na próxima execução
                 st.session_state["reset_filtros_sinistros"] = True
                 st.rerun()
     
     with col_b:
-        if st.button("📥 Download Sinistros", key="download_sinistros_btn", width='stretch'):
+        if st.button("📥 Download Sinistros", key="download_sinistros_btn", use_container_width=True):
                 # Marcar para download na próxima execução
                 st.session_state["download_sinistros"] = True
                 st.rerun()
     
     with col_c:
         if st.session_state.get("mostrar_sinistros", True):
-            if st.button("👁️ Ocultar Sinistros", key="toggle_sinistros_btn", width='stretch'):
+            if st.button("👁️ Ocultar Sinistros", key="toggle_sinistros_btn", use_container_width=True):
                     st.session_state["mostrar_sinistros"] = False
                     st.rerun()
         else:
-                if st.button("🙈 Mostrar Sinistros", key="toggle_sinistros_btn", width='stretch'):
+                if st.button("🙈 Mostrar Sinistros", key="toggle_sinistros_btn", use_container_width=True):
                     st.session_state["mostrar_sinistros"] = True
                     st.rerun()
     

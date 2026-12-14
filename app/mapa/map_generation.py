@@ -19,7 +19,7 @@ def create_minimalist_legend(total_sinistros, sinistros_antes, sinistros_depois,
     # Obter tema atual para ajustar cores do texto
     try:
         try:
-            from core.theme_manager import get_theme
+            from app.core.theme_manager import get_theme
         except ImportError:
             from app.core.theme_manager import get_theme
         theme = get_theme()
@@ -153,11 +153,11 @@ def create_and_display_map(gdf_filtered_existing, gdf_filtered_future, show_futu
         keyboard=True,
         min_zoom=8,
         max_zoom=18,
-        tiles='CartoDB positron',  # Base OSM em tom cinza
+        tiles='OpenStreetMap',  # Mapa base OpenStreetMap
         control_scale=True,
         # Configurações para evitar reruns
         zoom_control_position='bottomright',
-        attribution_control=False  # Reduz elementos DOM
+        attribution_control=True  # Creditos cartograficos
     )
 
     # Removida toda a lógica de destaque e zoom por seleção

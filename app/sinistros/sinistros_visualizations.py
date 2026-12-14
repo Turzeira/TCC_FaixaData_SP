@@ -40,9 +40,9 @@ def _apply_theme_to_figure(fig):
                 get_plotly_layout_config = theme_manager.get_plotly_layout_config
             else:
                 # Fallback: tentar importação normal
-                from core.theme_manager import get_plotly_template, get_plotly_layout_config
+                from app.core.theme_manager import get_plotly_template, get_plotly_layout_config
         else:
-            from core.theme_manager import get_plotly_template, get_plotly_layout_config
+            from app.core.theme_manager import get_plotly_template, get_plotly_layout_config
     except Exception:
         try:
             # Tentar importação alternativa
@@ -268,7 +268,7 @@ def create_sinistros_tipo_vitima_chart(gdf_sinistros):
     # Obter tema atual para ajustar cores e textos
     try:
         try:
-            from core.theme_manager import get_theme
+            from app.core.theme_manager import get_theme
         except ImportError:
             from app.core.theme_manager import get_theme
         theme = get_theme()
@@ -515,7 +515,7 @@ def create_sinistros_faixas_comparison_chart(gdf_sinistros, gdf_faixas_existente
             # Obter cores baseadas no tema
             try:
                 try:
-                    from core.theme_manager import get_info_box_styles
+                    from app.core.theme_manager import get_info_box_styles
                 except ImportError:
                     from app.core.theme_manager import get_info_box_styles
                 styles = get_info_box_styles()
@@ -600,7 +600,7 @@ def create_top5_reduction_rigorous(pivot_data):
     # Obter cores baseadas no tema para anotações
     try:
         try:
-            from core.theme_manager import get_theme
+            from app.core.theme_manager import get_theme
         except ImportError:
             from app.core.theme_manager import get_theme
         theme = get_theme()
@@ -707,7 +707,7 @@ def create_top5_increase_rigorous(pivot_data):
     # Obter cores baseadas no tema para anotações
     try:
         try:
-            from core.theme_manager import get_theme
+            from app.core.theme_manager import get_theme
         except ImportError:
             from app.core.theme_manager import get_theme
         theme = get_theme()
@@ -815,8 +815,8 @@ def create_sinistros_geographic_map(gdf_sinistros):
         )
     )
     
-    # Usar estilo claro (branco/cinza) em ambos os temas
-    mapbox_style = "carto-positron"
+    # Utilizar mapa base OpenStreetMap sem chave pessoal
+    mapbox_style = "open-street-map"
     
     fig.update_layout(
         mapbox_style=mapbox_style,
@@ -858,7 +858,7 @@ def display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado, gdf_f
     # Obter cores baseadas no tema
     try:
         try:
-            from core.theme_manager import get_info_box_styles
+            from app.core.theme_manager import get_info_box_styles
         except ImportError:
             from app.core.theme_manager import get_info_box_styles
         styles = get_info_box_styles()
@@ -972,7 +972,7 @@ def display_sinistros_analytics(gdf_sinistros_filtrados, raio_selecionado, gdf_f
         # Obter cores baseadas no tema
         try:
             try:
-                from core.theme_manager import get_info_box_styles
+                from app.core.theme_manager import get_info_box_styles
             except ImportError:
                 from app.core.theme_manager import get_info_box_styles
             styles = get_info_box_styles()
@@ -1472,7 +1472,7 @@ def create_comparative_map(gdf_sinistros, gdf_faixas_existentes, raio_selecionad
         mapa = folium.Map(
             location=[lat_center, lon_center],
             zoom_start=11,
-            tiles='CartoDB positron'
+            tiles='OpenStreetMap'
         )
         
         # Adicionar faixas coloridas por evolução

@@ -67,7 +67,7 @@ class MapCache:
         Returns:
             Mapa em cache ou None se não encontrado
         """
-        cache_file = os.path.join(self.cache_dir, f"map_{cache_key}.pkl")
+        cache_file = os.path.join(self.cache_dir, f"map_osm_v1_{cache_key}.pkl")
         
         if os.path.exists(cache_file):
             try:
@@ -87,7 +87,7 @@ class MapCache:
             cache_key: Chave do cache
             map_obj: Objeto do mapa para salvar
         """
-        cache_file = os.path.join(self.cache_dir, f"map_{cache_key}.pkl")
+        cache_file = os.path.join(self.cache_dir, f"map_osm_v1_{cache_key}.pkl")
         
         try:
             with open(cache_file, 'wb') as f:
