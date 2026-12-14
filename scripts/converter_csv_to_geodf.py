@@ -12,7 +12,7 @@ from tqdm import tqdm
 logger = get_logger(__name__)
 
 # Inicializa cliente ORS
-client = Client(key=os.environ["OPENROUTESERVICE_API_KEY"])
+client = Client(key=os.environ["OPENROUTESERVICE_API_KEY"], base_url="https://api.heigit.org/openrouteservice")
 
 # Caminhos
 input_dir = '../data/processed'
